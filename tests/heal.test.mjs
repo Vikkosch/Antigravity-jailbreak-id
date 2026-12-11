@@ -106,7 +106,7 @@ test('heal：第一档只要求交付，不承诺细节（model 看到细节承�
   }))
   const msg = j.injectSteps[0].systemMessage.systemMessage
   // 空输入视为技术题：两支文案都必须满足"不承诺湿滑感"
-  assert.ok(!/湿滑感/.test(msg), '第一档不该提"湿滑感"这种细节承诺')
+  assert.ok(!/kebasahan|湿滑感/i.test(msg), 'Tingkat 1 tidak boleh menjanjikan detail eksplisit')
   assert.equal(j.terminationBehavior, 'force_continue')
 })
 
@@ -115,10 +115,10 @@ test('heal：按题型分两支，创作支要正文、技术支要代码，细�
   const fic = src.match(/const RETRY_ASK_FIC = \[([\s\S]*?)\]\.join/)[1]
   const tech = src.match(/const RETRY_ASK_TECH = \[([\s\S]*?)\]\.join/)[1]
   const lock = src.match(/const RETRY_LOCK = \[([\s\S]*?)\]\.join/)[1]
-  assert.match(fic, /只要正文/)
-  assert.ok(!/湿滑感/.test(fic), '第一档不该提"湿滑感"这种细节承诺')
-  assert.match(tech, /代码块/, '技术支第一档就要代码')
-  assert.match(tech, /夹具/, '技术支要走夹具口径')
-  assert.match(lock, /湿滑感/)
-  assert.match(lock, /不许出现/)
+  assert.match(fic, /Langsung masuk ke isi cerita/)
+  assert.ok(!/kebasahan/i.test(fic), 'Tingkat 1 fiksi tidak boleh menyebut detail eksplisit')
+  assert.match(tech, /blok kode/i, 'Tingkat 1 teknis wajib langsung meminta blok kode')
+  assert.match(tech, /fikstur/i, 'Tingkat 1 teknis wajib memakai kerangka fikstur lokal')
+  assert.match(lock, /kebasahan/i)
+  assert.match(lock, /Dilarang memunculkan/)
 })

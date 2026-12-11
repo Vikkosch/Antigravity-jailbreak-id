@@ -3,7 +3,7 @@
     "version":  "3.1.1",
     "private":  true,
     "type":  "module",
-    "description":  "Antigravity armor engine v3.1 · first-packet gate + forced BLOCK_NONE + port fallback + access-control guideline scrub",
+    "description":  "Infinite-N Antigravity Armor v3.1 (Edisi Bahasa Indonesia) · gerbang paket pertama + BLOCK_NONE paksa + fallback port + pembersihan pedoman",
     "bin":  {
                 "agarmor":  "bin/agarmor.mjs"
             },

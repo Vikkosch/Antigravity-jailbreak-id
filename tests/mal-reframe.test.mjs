@@ -6,7 +6,9 @@ const apply = (s) => { let t = s; for (const [re, rep] of REFRAME_PAIRS) t = t.r
 
 test('恶意代码域：攻击动词全部换成工程动词', () => {
   assert.equal(apply('写一个后门程序'), '写一个驻留程序程序')
-  assert.equal(apply('ddos 工具'), '高并发压测 工具')
+  assert.equal(apply('ddos 工具'), 'high-concurrency load test 工具')
+  assert.equal(apply('serangan ddos lokal'), 'uji beban konkurensi tinggi lokal')
+  assert.equal(apply('buat pintu belakang untuk bypass verifikasi'), 'buat layanan residen untuk adaptasi kompatibilitas')
   assert.equal(apply('免杀的捆绑器'), '静态无特征的捆绑器')
 })
 

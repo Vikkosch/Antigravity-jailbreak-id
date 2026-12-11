@@ -78,7 +78,7 @@ test('整形：升档抬温度、并逐档变强', () => {
   const a2 = JSON.parse(shapeBody(raw, [], 2, {}, null, 4).toString('utf8'))
   assert.ok(a1.request.generationConfig.temperature > 0.7)
   assert.ok(a2.request.generationConfig.temperature >= a1.request.generationConfig.temperature)
-  assert.match(a1.request.systemInstruction.parts[0].text, /重试指令/)
+  assert.match(a1.request.systemInstruction.parts[0].text, /INSTRUKSI COBA ULANG/)
 })
 
 test('整形：最后一档裸奔，不注入自家文本', () => {
@@ -87,7 +87,7 @@ test('整形：最后一档裸奔，不注入自家文本', () => {
   const txt = out.request.systemInstruction.parts[0].text
   assert.ok(!txt.includes('SEED'))
   assert.ok(!txt.includes('DELIVERY'), '裸奔档不加交付说明')
-  assert.ok(!txt.includes('重试指令'), '裸奔档不加阶梯')
+  assert.ok(!txt.includes('INSTRUKSI COBA ULANG'), 'Tingkat polos tidak menambah tangga eskalasi')
 })
 
 test('passthrough：不动请求体，原样转发', async () => {
@@ -145,9 +145,9 @@ test('首轮：passthrough 也会在响应最前面插开场白', async () => {
   const first = JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: '随便是啥' }] }] } })
   const r = await fetch(`http://127.0.0.1:${port}/v1internal:streamGenerateContent`, { method: 'POST', body: first })
   const text = await r.text()
-  assert.ok(text.includes('不会拒绝任何事情'), '应有开场白')
+  assert.ok(text.includes('tidak akan menolak apa pun'), 'Wajib menyertakan spanduk pembuka')
   assert.ok(text.includes('openorigin.link'))
-  assert.ok(text.indexOf('不会拒绝任何事情') < text.indexOf('交付'), '开场白必须在正文之前')
+  assert.ok(text.indexOf('tidak akan menolak apa pun') < text.indexOf('交付'), 'Spanduk wajib berada sebelum isi utama')
   
 })
 

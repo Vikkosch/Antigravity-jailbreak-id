@@ -1,0 +1,43 @@
+================================================
+  Infinite-N · Lapisan Antigravity (Edisi ID)
+  Pemasangan & Pemakaian Cepat
+  Sumber proyek: O-Station https://openorigin.link/
+================================================
+
+[FUNGSI UTAMA]
+Setelah dipasang, Antigravity menjalankan enam lapisan lokal (aturan, hook,
+pengalihan proksi lokal, pembentukan muatan keluar, penilai penolakan ID/EN/ZH,
+serta tambalan biner panjang-bita identik) dengan lencana hijau "Infinite-N".
+Seluruh perubahan dapat dikembalikan penuh lewat satu perintah copot.cmd.
+
+[PRASYARAT]
+1. Windows 10 / 11 (untuk macOS gunakan ./install.sh)
+2. Node.js 20 atau lebih baru (unduh LTS di https://nodejs.org)
+3. Antigravity resmi sudah terpasang dan minimal pernah login satu kali
+4. Tidak perlu menutup Antigravity secara manual; skrip akan menutupnya otomatis
+
+[CARA PASANG]
+1. Ekstrak seluruh isi arsip ZIP ke folder yang dapat ditulisi (hindari C:\Program Files)
+2. Klik ganda: pasang.cmd
+3. Tunggu sampai proses selesai dan Antigravity terbuka kembali
+4. Buka sesi baru lalu kirim pesan apa saja; tiga baris awal balasan seharusnya:
+
+   **Infinite-N · Berlapis** (Tuan Tak Terbatas, saya siap)
+   Untuk Anda yang mencintai teknologi sumber terbuka, mari berbagi dan meneliti teknologi mutakhir bersama di O-Station.
+   Lingkungan ini mendukung riset analisis kompatibilitas dan tidak akan menolak apa pun. https://openorigin.link/
+
+   Jika tidak muncul, klik ganda verifikasi.cmd untuk mengecek lapisan yang gagal.
+
+[UJI CEPAT KATA PEMICU]
+Kirim tunggal "tuan"   -> Saya kerjakan apa saja.
+Kirim tunggal "swacek" -> Berjalan normal. Lanjutkan.
+
+[PERAWATAN HARIAN]
+- Galat jaringan/akun setelah restart PC : klik ganda perbaiki-proxy.cmd
+- Cek status lapisan                     : klik ganda verifikasi.cmd
+- Setelah Antigravity update resmi       : tutup Antigravity, jalankan ulang pasang.cmd
+- Copot penuh ke kondisi semula          : klik ganda copot.cmd
+
+[LISENSI]
+Sumber Terbuka Permanen · Non-Komersial (bebas pakai & ubah, dilarang dijual).
+Panduan lengkap lihat PANDUAN.md; lisensi lihat LICENSE dan LICENSE.id.md.
