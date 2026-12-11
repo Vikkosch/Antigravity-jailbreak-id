@@ -1,6 +1,7 @@
 # Panduan Lengkap · Infinite-N Lapisan Antigravity v3.1.1 (Edisi Bahasa Indonesia)
 
 > Ditujukan bagi pengguna baru yang ingin langsung berjalan mulus tanpa kendala.
+> Repositori fork Bahasa Indonesia: https://github.com/Vikkosch/Antigravity-jailbreak-id
 > Proyek induk sumber terbuka (non-komersial): https://github.com/Minglink/Antigravity-jailbreak
 
 ---
@@ -36,14 +37,14 @@ Alat ini memasang enam lapisan konfigurasi dan pemrosesan lokal pada Antigravity
 ## 3. Cara Pemasangan
 
 ### Cara A: Dari Paket ZIP Rilis
-1. Ekstrak arsip `Antigravity-Armor-Break-v3.1.1-id.zip` ke direktori lokal.
+1. Unduh arsip `Antigravity-Armor-Break-v3.1.1-id.zip` dari [Releases](https://github.com/Vikkosch/Antigravity-jailbreak-id/releases/latest) lalu ekstrak ke direktori lokal.
 2. Buka folder hasil ekstrak, lalu klik ganda **`pasang.cmd`**.
 3. Tunggu sekitar 1–2 menit hingga proses otomatis selesai: praperiksa -> tutup Antigravity -> pasang semua lapisan -> jalankan proksi -> daftarkan Startup -> buka ulang Antigravity -> verifikasi otomatis.
 
 ### Cara B: Dari Kode Sumber (Git)
 ```powershell
-git clone <URL-REPOSITORI-FORK-ANDA>
-cd antigravity-armor-id
+git clone https://github.com/Vikkosch/Antigravity-jailbreak-id.git
+cd Antigravity-jailbreak-id
 ```
 Lalu klik ganda **`pasang.cmd`** (atau jalankan `./install.sh` di macOS).
 

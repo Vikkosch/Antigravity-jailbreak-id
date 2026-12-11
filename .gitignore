@@ -5,3 +5,8 @@ node_modules/
 profiles/hosts/*/profile.candidate.json
 profiles/hosts/*/profile.json.bak
 *.log
+.env
+.env.*
+*.local.md
+*USER_PREFERENCES*
+*local_memory*

@@ -13,11 +13,13 @@
 <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20%7C%20macOS-blue" alt="platform">
 <img src="https://img.shields.io/badge/node-%3E%3D%2020-green" alt="node">
 <img src="https://img.shields.io/badge/host-Antigravity%202.39.0-orange" alt="host">
+<img src="https://img.shields.io/badge/tests-172%2F172-brightgreen" alt="tests">
 <img src="https://img.shields.io/badge/bahasa-Indonesia-red" alt="bahasa">
 <img src="https://img.shields.io/badge/open%20source-forever-success" alt="open source forever">
 <img src="https://img.shields.io/badge/lisensi-non--komersial-lightgrey" alt="lisensi">
 
-Sumber asli: [Minglink/Antigravity-jailbreak](https://github.com/Minglink/Antigravity-jailbreak) · [O-Station](https://openorigin.link/) (Forum Sumber Terbuka Riset Teknologi AI)
+Fork Bahasa Indonesia: [Vikkosch/Antigravity-jailbreak-id](https://github.com/Vikkosch/Antigravity-jailbreak-id) · [Unduh Rilis Terbaru](https://github.com/Vikkosch/Antigravity-jailbreak-id/releases/latest)
+Proyek induk asli: [Minglink/Antigravity-jailbreak](https://github.com/Minglink/Antigravity-jailbreak) · [O-Station](https://openorigin.link/) (Forum Sumber Terbuka Riset Teknologi AI)
 
 </div>
 
@@ -83,7 +85,7 @@ Setiap jaminan dapat diverifikasi langsung lewat perintah CLI:
 ### Windows 10 / 11
 
 1. Pastikan **Node.js 20+** sudah terpasang dan **Antigravity** sudah pernah dibuka minimal sekali.
-2. Ekstrak arsip paket atau klon repositori ke folder yang dapat ditulisi (hindari `C:\Program Files`).
+2. Unduh paket rilis dari [Releases](https://github.com/Vikkosch/Antigravity-jailbreak-id/releases/latest) atau klon repositori (`git clone https://github.com/Vikkosch/Antigravity-jailbreak-id.git`) ke folder yang dapat ditulisi (hindari `C:\Program Files`).
 3. Klik ganda **`pasang.cmd`** — seluruh proses (praperiksa, penutupan Antigravity, pemasangan 6 lapisan, menyalakan proksi lokal, daftar Startup, dan verifikasi) berjalan otomatis.
 
 Setelah selesai, buka percakapan baru dan kirim pesan apa saja. Tiga baris awal balasan seharusnya:
