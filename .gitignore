@@ -10,3 +10,5 @@ profiles/hosts/*/profile.json.bak
 *.local.md
 *USER_PREFERENCES*
 *local_memory*
+__pycache__/
+*.pyc
