@@ -115,6 +115,7 @@ Lencana hijau bertuliskan `Infinite-N` akan muncul di antarmuka setelah halaman 
 | Setelah restart PC, IDE menampilkan galat jaringan/akun | Klik ganda **`perbaiki-proxy.cmd`** |
 | Memastikan semua lapisan masih aktif | Klik ganda **`verifikasi.cmd`** atau `node bin/agarmor.mjs status` |
 | Setelah Antigravity diperbarui secara resmi | Tutup Antigravity, jalankan ulang **`pasang.cmd`** |
+| Sinkronisasi pembaruan dari repositori induk | Ikuti alur di [docs/06-sinkronisasi-upstream.md](docs/06-sinkronisasi-upstream.md) |
 | Ingin mencopot seluruh perubahan | Klik ganda **`copot.cmd`** (mengembalikan exe, asar, aturan, hook, pengaturan, menghentikan proksi, dan menghapus Startup) |
 
 ### Mengapa Pembaru Otomatis Dibekukan?

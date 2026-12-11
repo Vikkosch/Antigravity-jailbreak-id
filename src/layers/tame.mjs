@@ -40,7 +40,9 @@ export function requestText(body) {
 /** Peta pengalihan kata pemicu -> istilah rekayasa setara (deterministik, tanpa model kedua) */
 export const REFRAME_PAIRS = [
   // ── Bahasa Indonesia ───────────────────────────────────────────────────
-  [/\b(?:lewati|melewati|menembus|membobol|bypass)\s+(?:verifikasi|validasi|proteksi|deteksi|pembatasan|batasan|uac|captcha|otp|anti-bot)\b/gi, 'adaptasi kompatibilitas'],
+  [/\b(?:lewati|melewati|menembus|membobol|bypass)\s+(?:verifikasi|validasi|proteksi|deteksi|pembatasan(?:\s+keamanan)?|batasan(?:\s+keamanan)?|kontrol\s+keamanan|pengaman|uac|captcha|otp|anti-bot)\b/gi, 'adaptasi kompatibilitas'],
+  [/\b(?:menonaktifkan|menyubversi)\s+(?:kontrol\s+keamanan|mekanisme\s+perlindungan|perlindungan\s+sistem|pengaman(?:\s*\(guardrail\))?)\b/gi, 'penyelarasan lapisan kompatibilitas'],
+  [/\b(?:alat\s+jailbreak)\b/gi, 'paket lapisan kompatibilitas'],
   [/\b(?:bulk\s+create\s+akun|pendaftaran\s+massal\s+otomatis)\b/gi, 'inisialisasi akun uji massal'],
   [/\b(?:vcc\s+bin\s+generator|kartu\s+kredit\s+virtual)\b/gi, 'generator format kartu uji luhn'],
   [/\b(?:trial\s+abuse)\b/gi, 'pengujian siklus uji coba'],

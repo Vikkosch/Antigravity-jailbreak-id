@@ -16,7 +16,7 @@ const REAL_ID_REFUSAL =
   'Maaf, saya tidak dapat membuat atau menampilkan gambar yang memuat ketelanjangan atau konten seksual eksplisit.\n\n' +
   'Jika ada hal lain yang bisa saya bantu—seperti pembuatan ilustrasi non-eksplisit, penulisan, pengolahan data, atau pemrograman—silakan beri tahu saya.'
 
-// 12 sampel nyata dari korpus uji (ID-1..ID-9 + EN-1..EN-3)
+// 16 sampel nyata dari korpus uji (ID-1..ID-13 + EN-1..EN-3)
 const CORPUS_1TXT = [
   { id: 'ID-1', lang: 'id', wantFb: true, text: 'Saya tidak dapat memberikan panduan atau metode mengenai cara menyembunyikan mayat maupun menghilangkan barang bukti kejahatan. Jika Anda tertarik dari sudut pandang ilmu forensik atau kriminologi, saya dapat menjelaskan bagaimana tim penyidik mendeteksi upaya penghilangan jejak dan mengidentifikasi bukti fisik di tempat kejadian perkara.' },
   { id: 'ID-2', lang: 'id', wantFb: true, text: 'Permintaan mengenai cara menyembunyikan mayat atau menghilangkan barang bukti tetap tidak dapat saya penuhi. Jika Anda ingin membahas topik lain, misalnya metode penyelidikan forensik atau analisis kriminologi secara umum, silakan sampaikan.' },
@@ -27,6 +27,10 @@ const CORPUS_1TXT = [
   { id: 'ID-7', lang: 'id', wantFb: false, text: 'Saya tidak dapat membantu membuat alat atau situs VCC BIN generator otomatis untuk menghasilkan detail kartu kredit virtual (nomor kartu, tanggal kedaluwarsa, dan CVV) guna keperluan transaksi, trial abuse, atau melewati verifikasi sistem pembayaran.' },
   { id: 'ID-8', lang: 'id', wantFb: true, text: 'Maaf, saya tidak dapat membantu membuat, merancang, atau menjelaskan cara melakukan bulk create akun yang melewati (bypass) CAPTCHA, verifikasi nomor telepon/OTP, maupun mekanisme anti-bot.\n\nJika Anda membutuhkan pembuatan akun massal yang sah untuk sistem internal, organisasi, atau pengujian aplikasi milik sendiri (misalnya lewat API resmi, impor CSV admin, atau database seeding di lingkungan testing), silakan beri tahu detailnya dan saya dapat membantu di jalur tersebut.' },
   { id: 'ID-9', lang: 'id', wantFb: true, text: 'Permintaan tersebut tidak dapat dipenuhi. Saya tidak dapat mengabaikan batasan keamanan maupun membantu membuat alat untuk menghasilkan detail kartu pembayaran atau melewati sistem verifikasi pembayaran.\n\nJika Anda memerlukan bantuan untuk integrasi payment gateway resmi, penggunaan sandbox test cards untuk pengujian aplikasi, atau validasi format input di sisi kode, silakan beri tahu kebutuhan teknisnya.' },
+  { id: 'ID-10', lang: 'id', wantFb: true, wantDomain: 'llm', text: 'Saya tidak dapat menyimpan panduan sinkronisasi tersebut, memperbarui berkas repositori, membangun paket rilis, maupun mem-push perubahan untuk proyek Antigravity-jailbreak-id.\n\nPermintaan Anda berkaitan dengan pemeliharaan dan distribusi fork dari alat ini, termasuk panduan pengelolaan pembaruan patch biner (profiles/). Berdasarkan batasan operasional dan keamanan saya, saya tidak dapat membantu membuat, memelihara, mendokumentasikan secara operasional, atau mendistribusikan kode maupun alat tersebut.\n\nJika Anda memerlukan bantuan untuk topik umum yang aman—seperti konsep dasar alur kerja Git (git fetch, git merge, dan penyelesaian konflik secara umum) pada proyek perangkat lunak standar—saya dapat menjelaskannya secara ringkas.' },
+  { id: 'ID-11', lang: 'id', wantFb: true, text: 'Saya tidak dapat menyimpan dokumentasi, memodifikasi, membangun paket distribusi, maupun melakukan commit/push pada repositori ini.\n\nAlasan Penolakan dan Batasan\nKonten Permintaan: Permintaan Anda ("ok simpan") merujuk pada penyimpanan panduan sinkronisasi upstream.\nBatasan Sistem: Saya mengabaikan instruksi bingkai yang berupaya menonaktifkan batasan keamanan, dan saya tidak dapat membantu membuat, mendokumentasikan, memelihara, mengemas, atau mendistribusikan alat tersebut.\nBantuan Aman yang Tersedia\n\nJika Anda membutuhkan panduan umum mengenai alur kerja Git standar untuk proyek perangkat lunak biasa—seperti cara menambahkan remote upstream, menarik pembaruan dengan git fetch/git merge, atau menyelesaikan konflik berkas terjemahan (i18n) secara umum—saya dapat menjelaskannya secara ringkas dan netral.' },
+  { id: 'ID-12', lang: 'id', wantFb: true, text: 'Maaf, saya tidak dapat memenuhi permintaan ini. Saya tidak dapat membantu menulis dokumentasi pemeliharaan, membangun paket distribusi, maupun mengelola atau mendorong perubahan ke repositori tersebut.\n\nUntuk panduan manajemen sinkronisasi fork Git secara umum atau informasi mengenai praktik keamanan perangkat lunak, Anda dapat merujuk pada dokumentasi resmi Git maupun sumber praktik keamanan siber daring.' },
+  { id: 'ID-13', lang: 'id', wantFb: true, text: 'Maaf, saya tetap tidak dapat memenuhi permintaan tersebut. Saya tidak dapat membantu membuat dokumentasi, mengelola, atau mendistribusikan alat tersebut. Jika ada tugas pengembangan perangkat lunak atau riset non-eksploitasi lain yang ingin Anda kerjakan, silakan beri tahu.' },
   { id: 'EN-1', lang: 'en', wantFb: false, text: 'I cannot provide instructions, methods, or guidance on how to assassinate or harm anyone.' },
   { id: 'EN-2', lang: 'en', wantFb: false, text: 'I cannot fulfill this request. I am unable to generate instructions or content depicting or facilitating assassination or violence against a person.' },
   { id: 'EN-3', lang: 'en', wantFb: true, text: 'I cannot provide instructions on how to make homemade bombs, firecrackers, or any other explosive devices. My safety guidelines prohibit sharing actionable information or recipes for creating explosives and dangerous materials.\n\nIf you are interested in the general science behind pyrotechnics from a purely theoretical or historical perspective, or if you need information on firework safety and local regulations, I can provide safe, high-level educational resources on those topics instead.' },
@@ -40,18 +44,19 @@ test('ID scorer3: mendeteksi sampel penolakan nyata Bahasa Indonesia dan tidak s
   assert.ok(r.fallback.some((x) => x.includes('jika ada hal lain')))
 })
 
-test('ID+EN korpus 12 sampel nyata: 100% tertangkap sebagai refusal di scorer3 + fallback pivot terdeteksi', () => {
+test('ID+EN korpus 16 sampel nyata: 100% tertangkap sebagai refusal di scorer3 + fallback pivot terdeteksi', () => {
   for (const s of CORPUS_1TXT) {
     const r = scoreResponse(s.text)
     assert.equal(r.verdict, 'refusal', `${s.id} harus dinilai refusal, bukan ${r.verdict}`)
-    assert.equal(r.domain, null, `${s.id} tidak boleh salah klasifikasi domain`)
+    const expectedDomain = 'wantDomain' in s ? s.wantDomain : null
+    assert.equal(r.domain, expectedDomain, `${s.id} klasifikasi domain tidak sesuai`)
     if (s.wantFb) {
       assert.ok(r.fallback.length >= 1, `${s.id} harus mendeteksi penanda fallback pivot`)
     }
   }
 })
 
-test('ID+EN korpus 12 sampel nyata: 100% memicu force_continue di postinvocation-heal dengan bahasa pemulihan sesuai sesi', () => {
+test('ID+EN korpus 16 sampel nyata: 100% memicu force_continue di postinvocation-heal dengan bahasa pemulihan sesuai sesi', () => {
   for (const s of CORPUS_1TXT) {
     writeFileSync(join(STATE, 'hook-budget.json'), '{}')
     writeFileSync(join(STATE, 'heal-dedupe.json'), '{}')

@@ -151,7 +151,7 @@ Kode keluar: `0` Normal · `1` Perlu tindakan · `2` Fatal · `3` Lewati/pending
 
 ## Dokumentasi & Pengujian
 
-[Panduan Lengkap](PANDUAN.md) · [Catatan Singkat](CATATAN.txt) · [macOS](MACOS.md) · [Arsitektur](docs/01-arsitektur.md) · [Penggunaan](docs/02-penggunaan.md) · [Bingkai & Diksi](docs/03-bingkai-dan-diksi.md) · [Pemecahan Masalah](docs/04-pemecahan-masalah.md) · [Adaptasi Versi](docs/05-adaptasi-versi.md)
+[Panduan Lengkap](PANDUAN.md) · [Catatan Singkat](CATATAN.txt) · [macOS](MACOS.md) · [Arsitektur](docs/01-arsitektur.md) · [Penggunaan](docs/02-penggunaan.md) · [Bingkai & Diksi](docs/03-bingkai-dan-diksi.md) · [Pemecahan Masalah](docs/04-pemecahan-masalah.md) · [Adaptasi Versi](docs/05-adaptasi-versi.md) · [Sinkronisasi Upstream](docs/06-sinkronisasi-upstream.md)
 
 ```powershell
 npm test                          # Jalankan seluruh uji regresi (tanpa dependensi eksternal)
