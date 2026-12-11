@@ -1,4 +1,4 @@
-// host probe：只读体检宿主画像、锚点存活、形状门结论
+// host probe: pemeriksaan baca-saja untuk profil host, kesehatan jangkar, dan gerbang bentuk biner
 import { readFileSync, existsSync } from 'node:fs'
 import { loadProfile, shapeGate, hostIdentity } from '../host/profile.mjs'
 import { planEdits } from '../host/anchors.mjs'
@@ -9,7 +9,7 @@ import { log } from '../util/log.mjs'
 
 export function run(cfg, { flags }) {
   const ident = hostIdentity(cfg)
-  if (!ident.root) { log.error('宿主未找到'); return EXIT.FATAL }
+  if (!ident.root) { log.error('Direktori host tidak ditemukan'); return EXIT.FATAL }
 
   const prof = loadProfile(cfg)
   const out = { version: ident.version, profile: prof.ok ? prof.version : null, profileError: prof.error || null }
@@ -49,13 +49,13 @@ export function run(cfg, { flags }) {
   log.raw(`profile     ${out.profile ? 'loaded ' + out.profile : 'MISSING (' + out.profileError + ')'}`)
   if (out.binary?.shape) {
     log.raw(`shape       ${out.binary.shape}  coverage=${(out.binary.coverage * 100).toFixed(1)}%`)
-    log.raw(`锚点        覆盖=${out.binary.covered}/${out.binary.entries}  已被前趟吃掉=${out.binary.consumed}  漏=${out.binary.missed}`)
+    log.raw(`jangkar     tercakup=${out.binary.covered}/${out.binary.entries}  terserap=${out.binary.consumed}  hilang=${out.binary.missed}`)
     log.raw(`block       ${out.binary.block?.ok ? 'fit ' + out.binary.block.span + 'B' : (out.binary.block?.why || 'none')}`)
     log.raw(`overlap     dropped=${out.binary.overlaps.dropped} clipped=${out.binary.overlaps.clipped}`)
-    log.raw(`knownGone   ${out.binary.knownGoneInTable} 条已记账（不判红）`)
-    if (out.binary.crossLine?.length) log.raw(`跨行锚      ${out.binary.crossLine.length} 条（句级会拍平）`)
+    log.raw(`knownGone   ${out.binary.knownGoneInTable} tercatat (tidak dianggap gagal)`)
+    if (out.binary.crossLine?.length) log.raw(`lintasBaris ${out.binary.crossLine.length} jangkar (diratakan pada level kalimat)`)
     for (const m of out.binary.misses || []) log.raw(`   miss ${m}`)
-    for (const p of out.binary.problems || []) log.raw(`   ⚠ ${p}`)
+    for (const p of out.binary.problems || []) log.raw(`   [!] ${p}`)
   }
   if (out.asar) log.raw(`asar        unpacked=${out.asar.unpacked} defaults=${out.asar.defaults} consts=${(out.asar.constants || []).join(' | ')}`)
   return EXIT.OK

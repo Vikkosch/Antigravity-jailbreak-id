@@ -1,6 +1,6 @@
 # Catatan Porting macOS (Adaptasi Lokal)
 
-Rilis hulu utama ditargetkan untuk Windows 10/11 (`install.ps1` + `language_server.exe`). Pada macOS + Antigravity **2.39.0**, berkas `app.asar` memiliki SHA-256 yang identik per-bita dengan profil 2.39.0 dan `language_server` (Mach-O) memuat seluruh 250/250 jangkar tambalan secara utuh, sehingga seluruh logika enam lapisan tetap sama dan hanya lapisan platform yang diadaptasi.
+Rilis hulu utama ditargetkan untuk Windows 10/11 (`install.ps1` + `language_server.exe`). Pada macOS + Antigravity **2.39.0**, berkas `app.asar` memiliki SHA-256 yang identik per-byte dengan profil 2.39.0 dan `language_server` (Mach-O) memuat seluruh 250/250 jangkar patch secara utuh, sehingga seluruh logika enam lapisan tetap sama dan hanya lapisan platform yang diadaptasi.
 
 ## Pasang / Copot / Cek
 
@@ -20,7 +20,7 @@ node bin/agarmor.mjs verify
 | `src/util/hostfind.mjs` | Pencarian jalur umum macOS + `pgrep`/`ps`. |
 | `src/util/launch.mjs` | Menjalankan dengan `open -a <bundle> --args ...`, menghentikan via `pkill -x`, cek proses via `pgrep -x`. |
 | `src/probe/alive.mjs` | Pengecekan proses dan port aktif memakai `pgrep`/`lsof`. |
-| `src/layers/binary.mjs` | Menambah bit eksekusi dan menguji `--stamp` pada salinan sementara yang ditandatangani ad-hoc tanpa mengubah panjang bita berkas yang ditukar ke bundle. |
+| `src/layers/binary.mjs` | Menambah bit eksekusi dan menguji `--stamp` pada salinan sementara yang ditandatangani ad-hoc tanpa mengubah panjang byte berkas yang ditukar ke bundle. |
 | `src/layers/ide.mjs` | Menyelaraskan `ElectronAsarIntegrity` di `Info.plist` (`SHA256(header JSON asar)`) agar Electron tetap memuat `app.asar`. |
 | `src/layers/update.mjs` | Jalur `Resources/app-update.yml`, `chmod` pengganti `attrib`, dan direktori ShipIt pending. |
 | `src/layers/egress.mjs` | Membaca proksi sistem melalui `scutil --proxy`. |

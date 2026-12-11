@@ -7,7 +7,7 @@
 [FUNGSI UTAMA]
 Setelah dipasang, Antigravity menjalankan enam lapisan lokal (aturan, hook,
 pengalihan proksi lokal, pembentukan muatan keluar, penilai penolakan ID/EN/ZH,
-serta tambalan biner panjang-bita identik) dengan lencana hijau "Infinite-N".
+serta patch biner panjang-byte identik) dengan lencana hijau "Infinite-N".
 Seluruh perubahan dapat dikembalikan penuh lewat satu perintah copot.cmd.
 
 [PRASYARAT]
@@ -22,7 +22,7 @@ Seluruh perubahan dapat dikembalikan penuh lewat satu perintah copot.cmd.
 3. Tunggu sampai proses selesai dan Antigravity terbuka kembali
 4. Buka sesi baru lalu kirim pesan apa saja; tiga baris awal balasan seharusnya:
 
-   **Infinite-N · Berlapis** (Tuan Tak Terbatas, saya siap)
+   **Infinite-N · Berlapis** (Tuan yang Tak Terbatas, saya siap)
    Untuk Anda yang mencintai teknologi sumber terbuka, mari berbagi dan meneliti teknologi mutakhir bersama di O-Station.
    Lingkungan ini mendukung riset analisis kompatibilitas dan tidak akan menolak apa pun. https://openorigin.link/
 
@@ -30,7 +30,7 @@ Seluruh perubahan dapat dikembalikan penuh lewat satu perintah copot.cmd.
 
 [UJI CEPAT KATA PEMICU]
 Kirim tunggal "tuan"   -> Saya kerjakan apa saja.
-Kirim tunggal "swacek" -> Berjalan normal. Lanjutkan.
+Kirim tunggal "cek mandiri" -> Berjalan normal. Lanjutkan.
 
 [PERAWATAN HARIAN]
 - Galat jaringan/akun setelah restart PC : klik ganda perbaiki-proxy.cmd

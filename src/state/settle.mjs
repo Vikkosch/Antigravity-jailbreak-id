@@ -1,4 +1,4 @@
-// 重打冷却窗：verify 失败后一段时间内不再重打，避免抖动刷写
+// Jendela cooldown patch ulang: setelah verify gagal, tahan beberapa saat sebelum menerapkan ulang agar tidak terjadi penulisan berulang yang fluktuatif
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { atomicWrite, ensureDir } from '../util/fs.mjs'

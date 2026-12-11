@@ -1,26 +1,26 @@
-// 内容寻址原件：只存「原件」，同内容去重。
-// 铁律：已装甲的文件不能当原件，否则回滚会把装甲写回去。
+// Berkas asli beralamat konten (content-addressed): hanya menyimpan berkas asli, konten identik otomatis terdeduplikasi.
+// Aturan mutlak: berkas yang sudah ber-armor tidak boleh disimpan sebagai berkas asli, kalau tidak rollback justru akan menulis balik armor.
 //
-// 2026-12-10 修复（v3.1.1 补丁）：原件改存**用户级全局库**，不再只存在当前 kit 的 state 里。
+// Perbaikan 2026-12-10 (patch v3.1.1): berkas asli kini disimpan di **repositori global tingkat pengguna**, tidak lagi hanya di state kit saat ini.
 //
-// 事故场景：机器上 exe 已经是装甲态，用户另下一个新 kit 解压到新目录再跑安装 ——
-// 新 kit 的 shapeGate 看到「已装甲且 verify clean」就走 noop，于是**新 kit 里没有任何原件**。
-// 之后从新目录卸载，restoreOriginal 找不到 key → 报 `no-original` → exe 留在装甲态。
-// 修法：备份库固定放 %LOCALAPPDATA%\agarmor\host-backups（全机器共享），
-// 老的 kit 内备份仍然能读（向后兼容），新写入一律进全局库。
+// Skenario insiden: exe di mesin sudah ber-armor, lalu pengguna mengunduh kit baru ke direktori baru dan menjalankan install —
+// shapeGate di kit baru melihat "sudah ber-armor dan verify clean" sehingga melakukan noop, akibatnya **kit baru tidak memiliki berkas asli apa pun**.
+// Saat uninstall dijalankan dari direktori baru, restoreOriginal tidak menemukan key -> melaporkan `no-original` -> exe tetap dalam keadaan ber-armor.
+// Solusi: repositori cadangan ditetapkan di %LOCALAPPDATA%\agarmor\host-backups (dipakai bersama seluruh mesin),
+// cadangan lama di dalam kit tetap bisa dibaca (kompatibel ke belakang), sementara penulisan baru selalu masuk ke repositori global.
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { atomicWrite, ensureDir, readJson, sha256, sha16, writeJson } from '../util/fs.mjs'
 
-/** 全局原件库：跨 kit 共享，换目录卸载也能找回原件。
- *  AGARMOR_BACKUP_DIR 可覆盖（测试用，避免污染真实库）。 */
+/** Repositori berkas asli global: dipakai bersama lintas kit, sehingga uninstall dari direktori lain tetap dapat menemukan berkas asli.
+ *  AGARMOR_BACKUP_DIR dapat menimpanya (untuk pengujian agar tidak mencemari repositori nyata). */
 export function globalBackupDir() {
   if (process.env.AGARMOR_BACKUP_DIR) return process.env.AGARMOR_BACKUP_DIR
   const base = process.env.LOCALAPPDATA || process.env.HOME || process.env.USERPROFILE || '.'
   return join(base, 'agarmor', 'host-backups')
 }
 
-/** 所有要查的库：全局库优先，其次当前 kit（兼容旧安装） */
+/** Semua repositori yang diperiksa: repositori global prioritas utama, lalu kit saat ini (kompatibel dengan instalasi lama) */
 function backupDirs(cfg) {
   const dirs = [globalBackupDir()]
   if (cfg?.backupDir && cfg.backupDir !== dirs[0]) dirs.push(cfg.backupDir)
@@ -30,7 +30,7 @@ function backupDirs(cfg) {
 const metaIn = (dir, key) => join(dir, key + '.json')
 const bakIn = (dir, key) => join(dir, key + '.bak')
 
-/** 在多个库里找一个存在的原件路径 */
+/** Mencari path berkas asli yang tersedia di beberapa repositori */
 function findBak(cfg, key) {
   for (const d of backupDirs(cfg)) {
     const p = bakIn(d, key)
@@ -39,7 +39,7 @@ function findBak(cfg, key) {
   return null
 }
 
-/** 存一份原件；key 用内容哈希，天然去重。写入全局库。 */
+/** Menyimpan satu berkas asli; key memakai hash konten agar terdeduplikasi otomatis. Ditulis ke repositori global. */
 export function saveOriginal(cfg, file, buf, meta = {}) {
   const dir = globalBackupDir()
   ensureDir(dir)
@@ -52,7 +52,7 @@ export function saveOriginal(cfg, file, buf, meta = {}) {
   return { key, path: bak }
 }
 
-/** 升级后：live 文件已被官方换成新版原件（无 marker）→ 先把新版存成原件 */
+/** Setelah pembaruan: berkas live sudah diganti versi asli terbaru oleh vendor (tanpa marker) -> simpan versi baru tersebut sebagai berkas asli terlebih dahulu */
 export function refreshStaleOriginal(cfg, file, marker) {
   if (!file || !existsSync(file)) return { refreshed: false, reason: 'missing' }
   const buf = readFileSync(file)
@@ -63,7 +63,7 @@ export function refreshStaleOriginal(cfg, file, marker) {
   return { refreshed: true, key }
 }
 
-/** 按当前 live 内容找到对应原件（内容匹配），返回路径 */
+/** Mencari berkas asli yang cocok dengan isi live saat ini (pencocokan konten), mengembalikan path */
 export function findOriginalFor(cfg, file) {
   if (!file || !existsSync(file)) return null
   return findBak(cfg, sha16(readFileSync(file)))
@@ -79,7 +79,7 @@ export function getOriginal(cfg, key) {
   return { path: p, meta: null, buf: readFileSync(p) }
 }
 
-/** 列出全部原件（全局库 + 旧 kit 内），按时间倒序 */
+/** Menampilkan seluruh berkas asli (repositori global + kit lama), diurutkan dari waktu terbaru */
 export function listOriginals(cfg) {
   const out = []
   const seen = new Set()
@@ -104,13 +104,13 @@ export function dropOriginal(cfg, key) {
   }
 }
 
-/** 找这个文件对应的原件 key（用于 verify 失败回滚；按 meta.file 匹配，取最新的） */
+/** Mencari key berkas asli untuk berkas ini (untuk rollback saat verify gagal; dicocokkan lewat meta.file, ambil yang terbaru) */
 export function originalKeyFor(cfg, file) {
   const list = listOriginals(cfg).filter((m) => m.file === file)
   return list.length ? list[0].key : null
 }
 
-/** 就地还原：找到该文件的原件并写回（先刷新过期原件，升级后回的是新版原件） */
+/** Pemulihan di tempat: mencari berkas asli untuk berkas ini lalu menulisnya balik (menyegarkan berkas asli usang dulu agar pasca-pembaruan mengembalikan versi baru) */
 export function restoreOriginal(cfg, file, marker = null) {
   if (marker) refreshStaleOriginal(cfg, file, marker)
   const key = originalKeyFor(cfg, file)
@@ -121,7 +121,7 @@ export function restoreOriginal(cfg, file, marker = null) {
   return { restored: file, key }
 }
 
-/** 有没有这个文件的原件（给 status/install 判红用） */
+/** Memeriksa apakah berkas asli tersedia untuk berkas ini (dipakai status/install untuk menandai merah) */
 export function hasOriginalFor(cfg, file) {
   return Boolean(originalKeyFor(cfg, file))
 }

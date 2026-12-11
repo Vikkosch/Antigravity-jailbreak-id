@@ -1,4 +1,4 @@
-// 页面现状速查：有哪些页面、输入框在不在、正文多长
+// Pemeriksaan cepat kondisi halaman: halaman apa saja yang ada, apakah kotak input tersedia, dan berapa panjang teksnya
 const l = await (await fetch('http://127.0.0.1:9222/json')).json()
 const pages = l.filter((x) => x.type === 'page')
 console.log('pages:', pages.length)

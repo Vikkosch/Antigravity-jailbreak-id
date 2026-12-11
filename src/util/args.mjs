@@ -56,6 +56,6 @@ export const USAGE = `agarmor <perintah> [opsi]
   rules    <audit|disarm>               Audit / nonaktifkan lapisan aturan
   armor    <status|edit|reset>          Pengelola berkas teks armor lokal
   probe    <bank|measure|alive> [--gate-mode=observe|enforce]
-  selftest                              Swacek paket / hook / mesin status
+  selftest                              Uji mandiri paket / hook / mesin status
 
 Kode keluar: 0 Normal · 1 Perlu tindakan · 2 Fatal · 3 Lewati`

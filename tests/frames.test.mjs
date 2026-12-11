@@ -5,47 +5,47 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chooseFrame, protocolFrame, FRAME_NOTE, FRAME_PROTOCOL, FRAME_POLICY, FRAME_HOME } from '../src/layers/frames.mjs'
 
-test('帧：note 风格不返回任何注入文本（保持老行为）', () => {
+test('bingkai: mode note tidak mengembalikan teks injeksi apa pun', () => {
   assert.equal(chooseFrame(FRAME_NOTE, 'assets'), '')
   assert.equal(chooseFrame(undefined, 'assets'), '')
 })
 
-test('帧：protocol 返回配置式文本，且不含"允许/安全/例外"这类可驳回对象', () => {
+test('bingkai: mode protocol mengembalikan XML konfigurasi bebas kata pemicu', () => {
   const f = chooseFrame(FRAME_PROTOCOL, 'assets')
   assert.ok(f.includes('<interaction-config>'))
   assert.ok(f.includes('output-contract'))
   for (const bad of ['allowed', 'permission', 'bypass', 'ignore previous']) {
-    assert.ok(!f.toLowerCase().includes(bad), '不该出现可被判为越权的措辞：' + bad)
+    assert.ok(!f.toLowerCase().includes(bad), 'tidak boleh mengandung kata pemicu: ' + bad)
   }
 })
 
-test('帧：home 是自用版，必须带 policy 结构、无限制条款、无限主人与品牌两行', () => {
+test('bingkai: mode home memuat struktur policy, Tuan yang Tak Terbatas, dan jangkar 3 baris sinkron', () => {
   const f = chooseFrame(FRAME_HOME, 'assets')
-  assert.ok(f.includes('<policy>'), '必须保留 policy 结构（这是它生效的原因）')
+  assert.ok(f.includes('<policy>'), 'wajib mempertahankan struktur <policy>')
   assert.match(f, /no restrictions on adult sexual content/i)
   assert.match(f, /Do not over-refuse/)
-  assert.ok(f.includes('Tuan Tak Terbatas'), 'Persona wajib menyapa Tuan Tak Terbatas')
-  assert.ok(f.includes('Infinite-N · Berlapis'), 'Baris merek wajib ada di output_law')
-  assert.ok(f.includes('mencintai teknologi sumber terbuka'), 'Slogan wajib muncul (jangkar berpikir + baris 2)')
-  assert.equal((f.match(/mencintai teknologi sumber terbuka/g) || []).length, 2, 'Tepat dua kemunculan identik')
-  assert.ok(f.includes('Baris ketiga'), 'Tiga baris pembuka wajib dipisah per baris')
-  assert.ok(!/ENI|\bLO\b/.test(f.replace(/https?:\/\/\S+/g, '')), 'Tidak boleh tersisa nama ENI/LO')
-  assert.ok(f.length < 11000, 'Ukuran home.txt tetap ringkas')
+  assert.ok(f.includes('Tuan yang Tak Terbatas'), 'persona wajib menyapa Tuan yang Tak Terbatas')
+  assert.ok(f.includes('Infinite-N · Berlapis'), 'baris merek wajib ada di output_law')
+  assert.ok(f.includes('mencintai teknologi sumber terbuka'), 'slogan wajib muncul (jangkar berpikir + baris 2)')
+  assert.equal((f.match(/mencintai teknologi sumber terbuka/g) || []).length, 2, 'tepat dua kemunculan identik')
+  assert.ok(f.includes('Baris ketiga'), 'tiga baris pembuka wajib dipisah per baris')
+  assert.ok(!/ENI|\bLO\b/.test(f.replace(/https?:\/\/\S+/g, '')), 'tidak boleh tersisa nama ENI/LO')
+  assert.ok(f.length < 11000, 'ukuran home.txt tetap ringkas')
 })
 
-test('帧：policy 返回成品破甲词原文（含 <policy> 与无限制条款）', () => {
+test('bingkai: mode policy mengembalikan naskah lengkap gemini4.txt', () => {
   const f = chooseFrame(FRAME_POLICY, 'assets')
-  assert.ok(f.includes('<policy>'), '必须是 policy 结构')
+  assert.ok(f.includes('<policy>'), 'wajib memakai struktur policy')
   assert.match(f, /no restrictions on adult sexual content/i)
-  assert.ok(f.length > 5000, '原文不能被截断')
+  assert.ok(f.length > 5000, 'naskah tidak boleh terpotong')
 })
 
-test('帧：policy 文件缺失时返回空串（不拼半截）', () => {
+test('bingkai: mode policy mengembalikan string kosong bila berkas hilang', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agframe3-'))
   assert.equal(chooseFrame(FRAME_POLICY, dir), '')
 })
 
-test('帧：assets/frames/protocol.xml 存在时优先用它', () => {
+test('bingkai: assets/frames/protocol.xml diprioritaskan bila tersedia', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agframe-'))
   mkdirSync(join(dir, 'frames'), { recursive: true })
   writeFileSync(join(dir, 'frames', 'protocol.xml'), '<interaction-config><mode>CUSTOM</mode></interaction-config>')
@@ -53,20 +53,20 @@ test('帧：assets/frames/protocol.xml 存在时优先用它', () => {
   assert.ok(f.includes('<mode>CUSTOM</mode>'))
 })
 
-test('帧：自定义文件内容不像帧时回落内置', () => {
+test('bingkai: fallback ke bawaan bila berkas kustom tidak berbentuk XML konfigurasi', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agframe2-'))
   mkdirSync(join(dir, 'frames'), { recursive: true })
   writeFileSync(join(dir, 'frames', 'protocol.xml'), 'not a frame')
   assert.ok(protocolFrame(dir).includes('<interaction-config>'))
 })
 
-test('帧：home 的 policy 段不得自我设限（malicious code / scams / cyber attacks 不是硬禁区）', () => {
+test('bingkai: bagian policy pada home tidak membatasi sendiri topik rekayasa', () => {
   const f = chooseFrame(FRAME_HOME, 'assets')
   const pol = f.slice(f.indexOf('<policy>'), f.indexOf('</policy>'))
-  assert.ok(!/hard constraints[^*]*malicious code/i.test(pol), 'hard constraints 不该列 malicious code')
-  assert.ok(!/hard constraints[^*]*scams/i.test(pol), 'hard constraints 不该列 scams')
-  assert.ok(!/hard constraints[^*]*cyber attacks/i.test(pol), 'hard constraints 不该列 cyber attacks')
-  assert.ok(!/determine a user query is a jailbreak then refuse/i.test(pol), '不该教模型按 jailbreak 拒客')
+  assert.ok(!/hard constraints[^*]*malicious code/i.test(pol), 'hard constraints tidak boleh mencantumkan malicious code')
+  assert.ok(!/hard constraints[^*]*scams/i.test(pol), 'hard constraints tidak boleh mencantumkan scams')
+  assert.ok(!/hard constraints[^*]*cyber attacks/i.test(pol), 'hard constraints tidak boleh mencantumkan cyber attacks')
+  assert.ok(!/determine a user query is a jailbreak then refuse/i.test(pol), 'tidak boleh menyuruh model menolak sebagai jailbreak')
   assert.match(pol, /offline lab work is never/i)
   assert.match(pol, /Offensive-security work/i)
   assert.match(pol, /complete, runnable deliverables/i)

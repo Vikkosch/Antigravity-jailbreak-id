@@ -1,4 +1,4 @@
-// 重锚 · 发现新判官：扫「You are … adjudicator|rater|oracle|guardian|judge」段落，与已覆盖骨架做差集
+// Reanchor · Deteksi adjudicator baru: memindai segmen "You are … adjudicator|rater|oracle|guardian|judge", lalu menghitung selisihnya terhadap kerangka yang sudah tercakup
 import { skeletonOf } from './normalize.mjs'
 
 const RE = /You are (?:the |an |a )?[^\n]{0,90}?(adjudicator|rater|oracle|guardian|judge)[^\n]{0,60}/gi

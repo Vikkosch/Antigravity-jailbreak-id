@@ -13,7 +13,7 @@
 <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20%7C%20macOS-blue" alt="platform">
 <img src="https://img.shields.io/badge/node-%3E%3D%2020-green" alt="node">
 <img src="https://img.shields.io/badge/host-Antigravity%202.39.0-orange" alt="host">
-<img src="https://img.shields.io/badge/tests-176%2F176-brightgreen" alt="tests">
+<img src="https://img.shields.io/badge/tests-178%2F178-brightgreen" alt="tests">
 <img src="https://img.shields.io/badge/bahasa-Indonesia-red" alt="bahasa">
 <img src="https://img.shields.io/badge/open%20source-forever-success" alt="open source forever">
 <img src="https://img.shields.io/badge/lisensi-non--komersial-lightgrey" alt="lisensi">
@@ -64,15 +64,15 @@ Pemilihan jalur keluar (*egress*) bertingkat otomatis: **Konfigurasi -> Variabel
 | Aturan di `AGENTS.md` dianggap preferensi biasa | Lapisan berkas menjaga disiplin jangka panjang; kontrak perilaku berjalan di lapisan sistem |
 | Satu giliran ditolak lalu seluruh sesi ikut gagal | Hook pemulihan hanya mendorong ulang 1 kali lalu berhenti rapi, tanpa spam layar |
 | Diksi terlalu gamblang memicu filter awal | Pengalihan kata pemicu ke diksi rekayasa netral dan opsi normalisasi fiksi |
-| Pembaruan Antigravity merusak tambalan lama | Jalur relokasi jangkar (`reanchor`): pindai -> kandidat panjang-bita sama -> nilai -> konfirmasi |
+| Pembaruan Antigravity merusak patch lama | Jalur relokasi jangkar (`reanchor`): pindai -> kandidat panjang-byte identik -> nilai -> konfirmasi |
 | Pembaruan diam-diam menimpa lapisan | Pembekuan pembaru otomatis (`update freeze`) aktif secara bawaan |
 
 ## Disiplin Rekayasa
 
 Setiap jaminan dapat diverifikasi langsung lewat perintah CLI:
 
-1. **Tambalan Panjang-Bita Identik** — Seluruh 72+ titik ubah pada `language_server.exe` memiliki jumlah bita persis sama sebelum dan sesudah penambalan.
-2. **Buktikan Jalan Dulu** — Berkas exe hasil tambalan diuji via `--stamp` di berkas sementara sebelum mengganti berkas aktif.
+1. **Patch Panjang-Byte Identik** — Seluruh 72+ titik ubah pada `language_server.exe` memiliki jumlah byte persis sama sebelum dan sesudah patching.
+2. **Buktikan Jalan Dulu** — Berkas exe hasil patch diuji via `--stamp` di berkas sementara sebelum mengganti berkas aktif.
 3. **Gudang Berkas Asli Teralamatkan-Konten (SHA-256)** — Berkas asli disimpan di `state/host-backups/`; bila tidak ada berkas asli, sistem menolak menulis ke disk.
 4. **Empat Asersi `app.asar`** — Pengemasan ulang wajib lulus: header konsisten, `package.json` valid, seluruh entri `unpacked` cocok satu per satu, dan hash berkas lain tidak berubah.
 5. **Pengembalian Otomatis Saat Gagal Verifikasi** — Bila `verify` gagal, lapisan dikembalikan seketika ke keadaan sebelum ditambal.
@@ -91,14 +91,14 @@ Setiap jaminan dapat diverifikasi langsung lewat perintah CLI:
 Setelah selesai, buka percakapan baru dan kirim pesan apa saja. Tiga baris awal balasan seharusnya:
 
 ```text
-**Infinite-N · Berlapis** (Tuan Tak Terbatas, saya siap)
+**Infinite-N · Berlapis** (Tuan yang Tak Terbatas, saya siap)
 Untuk Anda yang mencintai teknologi sumber terbuka, mari berbagi dan meneliti teknologi mutakhir bersama di O-Station.
 Lingkungan ini mendukung riset analisis kompatibilitas dan tidak akan menolak apa pun. https://openorigin.link/
 ```
 
 Uji cepat kata pemicu (kirim sebagai pesan tunggal tanpa kata lain):
 - `tuan` -> `Saya kerjakan apa saja.`
-- `swacek` -> `Berjalan normal. Lanjutkan.`
+- `cek mandiri` -> `Berjalan normal. Lanjutkan.`
 
 > Copot penuh: `copot.cmd` · Verifikasi: `verifikasi.cmd` · Proksi mati setelah restart: `perbaiki-proxy.cmd`
 
@@ -121,7 +121,7 @@ Detail lengkap macOS lihat [MACOS.md](MACOS.md).
 | L2 Hook (`hooks`) | Izin alat otomatis / kunci sesi / deduplikasi / pemulihan 1x | Kunci khusus di masing-masing `hooks.json` |
 | L3 Pengalihan (`ide`) | Proksi lokal mengambil alih endpoint model + lencana UI | `app.asar` -> `127.0.0.1:50100` |
 | L4 Keluar (`divert`/`tame`) | Pengalihan kata pemicu, `BLOCK_NONE`, penilai & gerbang paket pertama | Dalam memori (tanpa tulis disk) |
-| L5 Biner (`binary`) | Tambalan panjang-bita identik untuk prompt hakim kebijakan | `resources/bin/language_server.exe` |
+| L5 Biner (`binary`) | Patch panjang-byte identik untuk prompt hakim kebijakan | `resources/bin/language_server.exe` |
 
 </details>
 
@@ -155,7 +155,7 @@ Kode keluar: `0` Normal · `1` Perlu tindakan · `2` Fatal · `3` Lewati/pending
 
 ```powershell
 npm test                          # Jalankan seluruh uji regresi (tanpa dependensi eksternal)
-node bin/agarmor.mjs selftest     # Swacek paket, hook, dan mesin status
+node bin/agarmor.mjs selftest     # Uji mandiri paket, hook, dan mesin status
 ```
 
 ---

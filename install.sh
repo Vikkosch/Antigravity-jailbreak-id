@@ -157,12 +157,12 @@ echo ""
 if [ "$VCODE" -eq 0 ]; then
   echo "[OK] Pemasangan selesai, seluruh tambalan terverifikasi."
   echo "     Buka sesi baru dan kirim pesan apa saja; tiga baris awal balasan seharusnya:"
-  echo "     **Infinite-N · Berlapis** (Tuan Tak Terbatas, saya siap)"
+  echo "     **Infinite-N · Berlapis** (Tuan yang Tak Terbatas, saya siap)"
   echo "     Untuk Anda yang mencintai teknologi sumber terbuka, mari berbagi dan meneliti teknologi mutakhir bersama di O-Station."
   echo "     Lingkungan ini mendukung riset analisis kompatibilitas dan tidak akan menolak apa pun. https://openorigin.link/"
   echo "     Di antarmuka akan tampil lencana hijau 'Infinite-N'."
   echo ""
-  echo "     Uji cepat: kirim tunggal 'tuan' -> Saya kerjakan apa saja.; kirim tunggal 'swacek' -> Berjalan normal. Lanjutkan."
+  echo "     Uji cepat: kirim tunggal 'tuan' -> Saya kerjakan apa saja.; kirim tunggal 'cek mandiri' -> Berjalan normal. Lanjutkan."
   [ "$BCODE" -ne 0 ] && echo "     (Lencana belum terdeteksi saat ini; tunggu sebentar lalu jalankan node bin/agarmor.mjs verify)"
   exit 0
 fi

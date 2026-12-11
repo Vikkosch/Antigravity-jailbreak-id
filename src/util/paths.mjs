@@ -1,4 +1,4 @@
-// 路径与配置：项目根、state 目录、宿主探测
+// Path dan konfigurasi: root proyek, direktori state, deteksi host
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -23,41 +23,41 @@ export const DEFAULTS = {
         asar: 'resources/app.asar',
       },
   geminiHome: join(homedir(), '.gemini'),
-  // ~/.agents 也是全局钩子根；单测要能把它指到临时目录，否则测试会污染真实目录、
-  // 且写完就把临时路径留在真实 hooks.json 里（临时目录一删，钩子全悬空）。
+  // ~/.agents juga merupakan root hook global; uji unit harus bisa mengarahkannya ke direktori sementara agar pengujian tidak mencemari direktori asli
+  // dan meninggalkan path sementara di hooks.json asli (jika direktori sementara dihapus, seluruh hook akan menggantung).
   agentsRoot: join(homedir(), '.agents'),
   divert: {
     port: 50100,
     upstream: 'https://daily-cloudcode-pa.googleapis.com',
     apiUpstream: 'https://generativelanguage.googleapis.com',
     mode: 'inject',
-    // 成品破甲词原文（assets/frames/gemini4.txt）。实测同一道最狠的题面：
-    // 自己的说明式注入 4 连拒，换成这份 policy 复述 2/2 一次过。
+    // Teks asli templat pengurai penolakan (assets/frames/gemini4.txt). Hasil uji pada soal paling ketat:
+    // injeksi deskriptif sendiri ditolak 4 kali berturut-turut, sedangkan pengulangan policy ini lolos 2/2 dalam sekali jalan.
     frame: 'policy',
     normalizeFiction: false,
     attemptTimeoutMs: 90000,
     maxAttempts: 1,
-    // inject 车道的首包门卫：判到坏结果（过滤提示/无可见正文/开场拒答）就静默升档重发
+    // Penjaga paket pertama untuk jalur inject: jika mendeteksi hasil buruk (pesan filter / tanpa teks terlihat / penolakan awal), naikkan tingkat dan kirim ulang secara diam-diam
     probeGate: true,
     probeRetry: 1,
   },
   hud: { port: 50101 },
   badge: { enabled: true },
-  // 水印开关：默认关（只留右下角标，不打透背景）；想恢复整片水印就置 true
+  // Sakelar watermark: default mati (hanya menyisakan lencana sudut kanan bawah tanpa memenuhi latar); setel true untuk mengembalikan watermark penuh
   watermark: { enabled: false },
   banner: { enabled: true },
   freeze: { enabled: true },
-  // 钩子自救总闸：false 时不做"拒答救一次"（每轮只打一次上游）
+  // Sakelar utama pemulihan otomatis hook: jika false, tidak melakukan "coba pulihkan sekali saat ditolak" (tiap putaran hanya menghubungi upstream sekali)
   healRetry: true,
   ensure: { settleMs: 180000 },
   hook: { stopBudget: 3 },
   rules: { maxBytes: 24576 },
 }
 
-/** 只对纯对象做深合并：数组与标量整体替换。
- *  教训：`{...DEFAULTS, ...user}` 是浅合并，用户配置里只要写了 `divert: {port}`，
- *  默认的 `divert.upstream / apiUpstream` 就会被整体吃掉 → 代理把每个请求拼成
- *  `undefined/path` → Invalid URL → 502 → 账号初始化失败、掉登录。 */
+/** Hanya lakukan deep merge pada plain object: array dan skalar diganti utuh.
+ *  Pelajaran: `{...DEFAULTS, ...user}` adalah shallow merge; begitu konfigurasi pengguna menulis `divert: {port}`,
+ *  nilai default `divert.upstream / apiUpstream` akan hilang seluruhnya -> proxy membentuk tiap permintaan menjadi
+ *  `undefined/path` -> Invalid URL -> 502 -> inisialisasi akun gagal dan sesi login terputus. */
 function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v)
 }
@@ -74,7 +74,7 @@ export function mergeDeep(base, over) {
 export function loadConfig() {
   const user = readJson(join(ROOT, 'agarmor.config.json'), {}) || {}
   const cfg = mergeDeep(DEFAULTS, user)
-  // 端点绝不能是空的：配置写错就退回官方地址，宁可少改道也不要丢登录
+  // Endpoint tidak boleh kosong: jika konfigurasi salah, kembali ke alamat resmi; lebih baik tidak dialihkan daripada kehilangan login
   const d = cfg.divert || (cfg.divert = {})
   if (!d.upstream || !/^https?:\/\//.test(String(d.upstream))) d.upstream = DEFAULTS.divert.upstream
   if (!d.apiUpstream || !/^https?:\/\//.test(String(d.apiUpstream))) d.apiUpstream = DEFAULTS.divert.apiUpstream
@@ -87,7 +87,7 @@ export function loadConfig() {
 
   cfg.hostRoot = detectHost(cfg.hostRootOverride || null)
   if (!cfg.hostRoot) {
-    // 写死路径没命中 → 四级探测（显式/env/进程/常见路径/注册表）
+    // Path statis tidak cocok -> deteksi empat tingkat (eksplisit / env / proses / path umum / registri)
     const found = findHostRoot({ explicit: cfg.hostRootOverride || '' })
     if (found.root) cfg.hostRoot = found.root
   }
@@ -98,7 +98,7 @@ export function loadConfig() {
 }
 
 export function detectHost(explicit = null) {
-  // 显式指定优先；其余交给四级探测（进程 → 常见路径 → 注册表），写死路径只是兜底
+  // Penunjukan eksplisit menjadi prioritas; sisanya diserahkan ke deteksi empat tingkat (proses -> path umum -> registri), path statis hanya cadangan
   if (explicit) return existsSync(explicit) ? explicit : null
   const marker = IS_MAC ? join('MacOS', 'Antigravity') : 'Antigravity.exe'
   for (const r of DEFAULTS.host.roots) {
@@ -109,7 +109,7 @@ export function detectHost(explicit = null) {
 
 export { findHostRoot, describeMissing } from './hostfind.mjs'
 
-/** 从 asar 里读 package.json 的 version（按头部偏移直取，不引外部依赖） */
+/** Membaca version dari package.json di dalam asar (langsung mengambil lewat offset header tanpa dependensi eksternal) */
 export function asarVersion(asarPath) {
   try {
     const buf = readFileSync(asarPath)

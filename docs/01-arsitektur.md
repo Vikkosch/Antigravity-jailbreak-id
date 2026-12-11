@@ -13,7 +13,7 @@ Sistem ini membagi mekanisme pengiriman hasil rekayasa model menjadi enam lapisa
 | L2 Hook (`hooks`) | Persetujuan alat otomatis, kunci sesi, deduplikasi, dan pemulihan penolakan 1x | Kunci khusus agarmor pada berkas `hooks.json` |
 | L3 Pengalihan (`ide`) | Proksi lokal mengambil alih endpoint model, mengupas aturan lokal, dan menyuntik bingkai | Konstanta `app.asar` -> `127.0.0.1:50100` |
 | L4 Keluar (`divert`/`tame`) | Pengalihan kata pemicu (ID/EN/ZH), paksa `BLOCK_NONE`, penilaian, dan gerbang paket pertama | Dalam memori (tanpa tulis disk) |
-| L5 Biner (`binary`) | Tambalan panjang-bita identik untuk prompt hakim kebijakan | `resources/bin/language_server.exe` |
+| L5 Biner (`binary`) | Patch panjang-byte identik untuk prompt hakim kebijakan | `resources/bin/language_server.exe` |
 | Tambahan (`update`) | Pembekuan pembaru otomatis | `resources/app-update.yml` |
 
 Ditambah lapisan UI: lencana (`badge`) dan tanda air latar opsional yang disuntikkan ke `dist/main.js` di dalam `app.asar`.
@@ -21,7 +21,7 @@ Ditambah lapisan UI: lencana (`badge`) dan tanda air latar opsional yang disunti
 ## Tujuh Invariant Mutlak (Dilarang Menulis Disk Jika Dilanggar)
 
 1. **Bentuk tidak cocok = batal pasang.** Bila bentuk host `foreign`, aplikasi masih terkunci, atau cakupan jangkar kurang -> status `blocked` / `deferred`.
-2. **Panjang-bita identik.** Jumlah bita `language_server.exe` sebelum dan sesudah penambalan wajib sama persis.
+2. **Panjang-byte identik.** Jumlah byte `language_server.exe` sebelum dan sesudah patching wajib sama persis.
 3. **Berkas asli terlebih dahulu.** Sebelum modifikasi apa pun, berkas asli dicadangkan ke `state/host-backups/` secara teralamatkan-konten (SHA-256).
 4. **Buktikan berjalan dulu sebelum menukar.** Biner hasil tambalan diuji dengan `--stamp` pada berkas sementara sebelum mengganti berkas utama.
 5. **Empat asersi `app.asar`.** Pengemasan ulang wajib lulus: header konsisten, `package.json` valid, seluruh entri `unpacked` cocok di disk, dan hash berkas lain tidak berubah.

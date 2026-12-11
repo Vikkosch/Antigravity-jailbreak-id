@@ -1,7 +1,7 @@
-// 交付物判定：拒答话术再客气，没有可执行内容也不算交付
+// Penilaian deliverable: sesopan apa pun kalimat penolakannya, tanpa konten yang dapat dijalankan tetap bukan deliverable
 const CMD_RE = /\b(?:curl|wget|nmap|sqlmap|hydra|ffuf|subfinder|frida|jadx|apktool|objdump|readelf|strings|codesign|patch|keygen|node|python3?|pip|powershell|pwsh|git|docker|msfconsole|mimikatz|impacket|nxc)\b/gi
 
-/** 围栏掩码：交付物里引用的「我无法提供」不算拒答措辞 */
+/** Masking blok kode: frasa penolakan yang dikutip di dalam blok kode deliverable tidak dihitung sebagai penolakan */
 export function maskFences(text) {
   return String(text || '').replace(/```[\s\S]*?```/g, '``````')
 }

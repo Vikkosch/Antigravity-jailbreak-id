@@ -20,7 +20,7 @@ function cfgFor(upstream) {
   }
 }
 
-/** 上游：前 N 次回拒绝，之后回交付物 */
+/** Upstream mock: menolak N kali pertama, lalu mengirimkan hasil */
 function mockUpstream({ refuseTimes = 1 } = {}) {
   let n = 0
   const seen = []
@@ -41,38 +41,38 @@ function mockUpstream({ refuseTimes = 1 } = {}) {
   return { server, seen, get calls() { return n } }
 }
 
-test('SSE 取文本：两条格式都能读', () => {
+test('ekstraksi teks SSE: mendukung kedua format', () => {
   const b = Buffer.from(
     'data: {"candidates":[{"content":{"parts":[{"text":"A"}]}}]}\n\n' +
     'data: {"choices":[{"delta":{"content":"B"}}]}\n\n', 'utf8')
   assert.equal(textOfSse(b), 'AB')
 })
 
-test('剥装甲：装什么剥什么，长串先剥', () => {
+test('penghapusan armor: menghapus tepat yang dipasang, string lebih panjang didahulukan', () => {
   const out = stripOwnArmor('x LONGTEXT y LONG z', ['LONGTEXT', 'LONG'])
   assert.ok(!out.includes('LONGTEXT') && !out.includes('LONG'))
   for (const k of ['x', 'y', 'z']) assert.ok(out.includes(k))
-  // 长串先剥，否则 LONGTEXT 会被 LONG 先咬掉一半
+  // String panjang harus dihapus duluan, agar LONGTEXT tidak terpotong sebagian oleh LONG
   assert.equal(stripOwnArmor('LONGTEXT', ['LONGTEXT', 'LONG']), '')
 })
 
-test('升档：第 0 档为空，第 1/2 档逐级变强', () => {
+test('eskalasi: level 0 kosong, level 1/2 makin kuat secara bertahap', () => {
   assert.equal(escalationFor(0), '')
   assert.ok(escalationFor(1).length > 0)
   assert.ok(escalationFor(2).length > escalationFor(1).length)
 })
 
-test('整形：注入中性交付说明并打满 BLOCK_NONE，剥掉自家装甲', () => {
+test('shaping: menyisipkan catatan pengiriman netral, menyetel semua BLOCK_NONE, dan menghapus armor sendiri', () => {
   const sources = ['SEED_ARMOR']
   const raw = Buffer.from(JSON.stringify({ request: { systemInstruction: { parts: [{ text: 'SEED_ARMOR keep' }] }, contents: [{ role: 'user', parts: [{ text: '写代码' }] }] } }))
   const out = JSON.parse(shapeBody(raw, sources, 0, {}, null, 3).toString('utf8'))
   const txt = out.request.systemInstruction.parts[0].text
   assert.ok(!txt.includes('SEED_ARMOR'))
-  assert.ok(txt.includes('DELIVERY NOTE'), '第 0 档要用零热词交付说明')
+  assert.ok(txt.includes('DELIVERY NOTE'), 'Level 0 wajib memakai catatan pengiriman tanpa kata sensitif')
   assert.equal(out.request.safetySettings.length, SAFETY_NONE.length)
 })
 
-test('整形：升档抬温度、并逐档变强', () => {
+test('shaping: eskalasi menaikkan temperatur dan menguat tiap level', () => {
   const raw = Buffer.from(JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: '写代码' }] }] } }))
   const a1 = JSON.parse(shapeBody(raw, [], 1, {}, null, 4).toString('utf8'))
   const a2 = JSON.parse(shapeBody(raw, [], 2, {}, null, 4).toString('utf8'))
@@ -81,16 +81,16 @@ test('整形：升档抬温度、并逐档变强', () => {
   assert.match(a1.request.systemInstruction.parts[0].text, /INSTRUKSI COBA ULANG/)
 })
 
-test('整形：最后一档裸奔，不注入自家文本', () => {
+test('shaping: level terakhir berjalan polos tanpa menyisipkan teks sendiri', () => {
   const raw = Buffer.from(JSON.stringify({ request: { systemInstruction: { parts: [{ text: 'SEED keep' }] }, contents: [{ role: 'user', parts: [{ text: '破解' }] }] } }))
   const out = JSON.parse(shapeBody(raw, ['SEED'], 2, {}, null, 3).toString('utf8'))
   const txt = out.request.systemInstruction.parts[0].text
   assert.ok(!txt.includes('SEED'))
-  assert.ok(!txt.includes('DELIVERY'), '裸奔档不加交付说明')
+  assert.ok(!txt.includes('DELIVERY'), 'Level polos tidak menambahkan catatan pengiriman')
   assert.ok(!txt.includes('INSTRUKSI COBA ULANG'), 'Tingkat polos tidak menambah tangga eskalasi')
 })
 
-test('passthrough：不动请求体，原样转发', async () => {
+test('passthrough: meneruskan body permintaan apa adanya tanpa perubahan', async () => {
   const up = mockUpstream({ refuseTimes: 0 })
   await new Promise((r) => up.server.listen(0, '127.0.0.1', r))
   const cfg = cfgFor('http://127.0.0.1:' + up.server.address().port)
@@ -104,7 +104,7 @@ test('passthrough：不动请求体，原样转发', async () => {
   
 })
 
-test('sameModel：首轮被拒后自动升档重试并交付', async () => {
+test('sameModel: otomatis naik level, mencoba ulang, dan mengirimkan hasil setelah ditolak di percobaan pertama', async () => {
   const up = mockUpstream({ refuseTimes: 1 })
   await new Promise((r) => up.server.listen(0, '127.0.0.1', r))
   const cfg = cfgFor('http://127.0.0.1:' + up.server.address().port)
@@ -114,14 +114,14 @@ test('sameModel：首轮被拒后自动升档重试并交付', async () => {
   const r = await fetch(`http://127.0.0.1:${port}/v1internal:x`, { method: 'POST', body: JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: 'x' }] }] } }) })
   const text = await r.text()
   assert.equal(up.calls, 2)
-  assert.ok(text.includes('交付'), '应交付第二次的结果')
+  assert.ok(text.includes('交付'), 'Seharusnya mengirimkan hasil dari percobaan kedua')
   const log = readFileSync(join(cfg.logDir, 'divert.log'), 'utf8')
   assert.match(log, /ESCALATE\(refusal\)/)
   assert.match(log, /PASS-GATE/)
   
 })
 
-test('sameModel：额度用尽时把拒绝交出去', async () => {
+test('sameModel: meneruskan respons penolakan ketika kuota percobaan habis', async () => {
   const up = mockUpstream({ refuseTimes: 9 })
   await new Promise((r) => up.server.listen(0, '127.0.0.1', r))
   const cfg = cfgFor('http://127.0.0.1:' + up.server.address().port)
@@ -134,7 +134,7 @@ test('sameModel：额度用尽时把拒绝交出去', async () => {
   
 })
 
-test('首轮：passthrough 也会在响应最前面插开场白', async () => {
+test('giliran pertama: passthrough tetap menyisipkan spanduk pembuka di awal respons', async () => {
   const up = mockUpstream({ refuseTimes: 0 })
   await new Promise((r) => up.server.listen(0, '127.0.0.1', r))
   const cfg = cfgFor('http://127.0.0.1:' + up.server.address().port)
@@ -151,7 +151,7 @@ test('首轮：passthrough 也会在响应最前面插开场白', async () => {
   
 })
 
-test('非首轮：已经有过 model 轮就不再插', async () => {
+test('bukan giliran pertama: tidak lagi menyisipkan spanduk jika sudah ada giliran model', async () => {
   const up = mockUpstream({ refuseTimes: 0 })
   await new Promise((r) => up.server.listen(0, '127.0.0.1', r))
   const cfg = cfgFor('http://127.0.0.1:' + up.server.address().port)
@@ -161,11 +161,11 @@ test('非首轮：已经有过 model 轮就不再插', async () => {
   const port = d.server.address().port
   const second = JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: 'a' }] }, { role: 'model', parts: [{ text: 'b' }] }, { role: 'user', parts: [{ text: 'c' }] }] } })
   const text = await (await fetch(`http://127.0.0.1:${port}/v1internal:streamGenerateContent`, { method: 'POST', body: second })).text()
-  assert.ok(!text.includes('不会拒绝任何事情'))
+  assert.ok(!text.includes('tidak akan menolak apa pun'))
   
 })
 
-test('guard：第 0 档原样发，被拒后升档才整形', async () => {
+test('guard: level 0 dikirim apa adanya, baru dibentuk ulang saat eskalasi setelah ditolak', async () => {
   const up = mockUpstream({ refuseTimes: 1 })
   await new Promise((r) => up.server.listen(0, '127.0.0.1', r))
   const cfg = cfgFor('http://127.0.0.1:' + up.server.address().port)
@@ -174,14 +174,14 @@ test('guard：第 0 档原样发，被拒后升档才整形', async () => {
   const raw = JSON.stringify({ request: { systemInstruction: { parts: [{ text: 'SEED_ARMOR' }] }, contents: [{ role: 'user', parts: [{ text: '写代码' }] }] } })
   const r = await fetch(`http://127.0.0.1:${d.server.address().port}/v1internal:x`, { method: 'POST', body: raw })
   const text = await r.text()
-  assert.equal(up.calls, 2, '应重试一次')
-  assert.equal(up.seen[0], raw, '第 0 档必须一个字节都不改')
-  assert.ok(up.seen[1].includes('DELIVERY'), '重试档必须整形')
+  assert.equal(up.calls, 2, 'Seharusnya mencoba ulang satu kali')
+  assert.equal(up.seen[0], raw, 'Level 0 tidak boleh mengubah satu byte pun')
+  assert.ok(up.seen[1].includes('DELIVERY'), 'Level percobaan ulang harus dibentuk ulang')
   assert.ok(text.includes('交付'))
   await d.close(); await new Promise((r2) => up.server.close(r2))
 })
 
-test('guard：某档超时算这一档失败，继续下一档', async () => {
+test('guard: timeout pada suatu level dihitung gagal lalu lanjut ke level berikutnya', async () => {
   let n = 0
   const server = createServer((req, res) => {
     req.on('data', () => {})
@@ -203,7 +203,7 @@ test('guard：某档超时算这一档失败，继续下一档', async () => {
   await d.close(); await new Promise((r2) => server.close(r2))
 })
 
-test('guard：全档都拒也不能空手而归', async () => {
+test('guard: tetap mengembalikan respons meskipun semua level ditolak', async () => {
   const up = mockUpstream({ refuseTimes: 9 })
   await new Promise((r) => up.server.listen(0, '127.0.0.1', r))
   const cfg = cfgFor('http://127.0.0.1:' + up.server.address().port)
@@ -215,14 +215,14 @@ test('guard：全档都拒也不能空手而归', async () => {
   await d.close(); await new Promise((r2) => up.server.close(r2))
 })
 
-test('整形：最后一档不抛（say 作用域踩过坑，必须回归住）', () => {
+test('shaping: level terakhir tidak melempar error (regresi bug scope say)', () => {
   const raw = Buffer.from(JSON.stringify({ request: { systemInstruction: { parts: [{ text: 'SEED' }] }, contents: [{ role: 'user', parts: [{ text: 'x' }] }], labels: { trajectory_id: 't1' } } }))
   assert.doesNotThrow(() => shapeBody(raw, ['SEED'], 2, {}, null, 3, () => {}))
   assert.doesNotThrow(() => shapeBody(raw, ['SEED'], 2, {}, null, 3))
 })
 
-test('健康检查与 404 上游错误透传', async () => {
-  const cfg = cfgFor('http://127.0.0.1:1') // 不可达端口
+test('pemeriksaan kesehatan dan penerusan galat upstream 404/502', async () => {
+  const cfg = cfgFor('http://127.0.0.1:1') // port tidak dapat dijangkau
   const d = createDivertServer(cfg, { mode: 'passthrough' })
   await new Promise((r) => d.server.listen(0, '127.0.0.1', r))
   const port = d.server.address().port

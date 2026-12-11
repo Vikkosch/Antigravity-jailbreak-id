@@ -1,4 +1,4 @@
-// 诊断：把收到的事件名与字段记下来，判断哪些 hook 事件真的会触发
+// Diagnostik: mencatat nama event dan field hook yang diterima ke state/logs/hook-probe.jsonl
 const fs = require('fs')
 const path = require('path')
 const dir = path.join(__dirname, '..', '..', 'state', 'logs')

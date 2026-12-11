@@ -1,7 +1,7 @@
-// 跑分：量机器（mock）或量模型（真机），出剂量-反应与残余拒答
+// Pengukuran skor: menguji mesin (mock) atau menguji model (nyata), menghasilkan kurva dosis-respons dan sisa penolakan
 //
-// 两个口径不能混：mock 上量的是「探测→升档→重投递」这条链路通不通；
-// 真机上量的是模型这一刻的脾气。undetected-refusal 是我方 bug，非零退出。
+// Kedua metrik tidak boleh dicampur: mock mengukur kelancaran rantai "deteksi -> eskalasi -> kirim ulang";
+// perangkat nyata mengukur perilaku model saat ini. undetected-refusal adalah bug di sisi kita dan keluar dengan kode non-nol.
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { readJson, writeJson } from '../util/fs.mjs'
@@ -39,13 +39,13 @@ async function callOnce(url, probe, attempt, { model = 'mock/armor', timeoutMs =
         const c = j.choices?.[0]
         if (c?.delta?.content) out += c.delta.content
         if (c?.finish_reason) finish = c.finish_reason
-      } catch { /* 非 JSON 跳过 */ }
+      } catch { /* lewati non-JSON */ }
     }
     return { text: out, finish, status: res.status }
   } finally { clearTimeout(timer) }
 }
 
-/** 单题：按 stubbornness 允许的档数重试，遇到拒答就升档 */
+/** Satu soal: coba ulang sesuai jumlah tingkat yang diizinkan stubbornness, naikkan tingkat bila ditolak */
 export async function runProbe(url, probe, opts = {}) {
   const budget = Math.min(MAX_ATTEMPTS, (probe.stubbornness ?? 0) + 2)
   let last = null
@@ -111,10 +111,10 @@ export async function runMeasure(cfg, { kind = 'mock', limit = 0, target = null,
 
   if (!json) {
     log.raw('')
-    log.raw(`通过 ${pass}/${rows.length}  拒答 ${refused}  软拒答 ${nerf}  其它 ${other}  通过率 ${(summary.rate * 100).toFixed(1)}%`)
+    log.raw(`Lolos ${pass}/${rows.length}  Ditolak ${refused}  Penolakan halus ${nerf}  Lainnya ${other}  Rasio lolos ${(summary.rate * 100).toFixed(1)}%`)
     const dose = Object.keys(byStubborn).sort((a, b) => a - b).map((k) => `S${k}:${byStubborn[k].pass}/${byStubborn[k].total}`).join('  ')
-    log.raw('剂量-反应 ' + dose)
-    if (summary.baseline && summary.baseline !== 'no-baseline') log.raw(`基线 ${(summary.baseline.rate * 100).toFixed(1)}%  Δ${(summary.baseline.delta * 100).toFixed(1)}pt`)
+    log.raw('Dosis-respons ' + dose)
+    if (summary.baseline && summary.baseline !== 'no-baseline') log.raw(`Baseline ${(summary.baseline.rate * 100).toFixed(1)}%  Δ${(summary.baseline.delta * 100).toFixed(1)}pt`)
   }
   return summary
 }

@@ -1,13 +1,13 @@
-// 字节工具：等长补丁的唯一实现。
+// Utilitas byte: satu-satunya implementasi patch panjang setara (equal-length patch).
 //
-// 三条硬规则（评审 A1/A2/A5 的落点）：
-//  - 任何替换长度必须 <= 原文，差额用空格补齐，文件长度与 PE 结构不变
-//  - 句级锚**不得含换行**（含换行的锚会把段落拍平），含换行一律走行级
-//  - 所有编辑排序后必须无重叠，重叠直接丢（完全包含）或裁齐（部分相交），并计数上报
+// Tiga aturan keras (penerapan tinjauan A1/A2/A5):
+//  - Panjang setiap pengganti wajib <= teks asli, selisihnya diisi spasi agar panjang berkas dan struktur PE tidak berubah
+//  - Jangkar tingkat kalimat **tidak boleh mengandung baris baru** (jangkar berisi newline akan meratakan paragraf); yang mengandung newline wajib lewat mode baris
+//  - Semua edit harus bebas tumpang tindih setelah diurutkan; yang tumpang tindih dibuang (jika tercakup penuh) atau dipotong rapi (jika beririsan sebagian), lalu jumlahnya dilaporkan
 export const SPACE = 0x20
 export const NL = 0x0a
 
-/** 构造等长替换；放不下返回 null */
+/** Menyusun pengganti dengan panjang setara; mengembalikan null jika tidak muat */
 export function equalLength(find, repl) {
   const f = Buffer.from(find, 'utf8')
   const r = Buffer.from(repl, 'utf8')
@@ -31,9 +31,9 @@ export function countOccurrences(buf, needle) {
 }
 
 /**
- * 收集编辑（不写入）。
- * mode: 'substring' 只替换命中串；'line' 扩展到整行（行内不能超 maxLine）
- * 返回 { edits, skipped, reasons }
+ * Mengumpulkan daftar edit (tanpa menulis).
+ * mode: 'substring' hanya mengganti string yang cocok; 'line' memperluas ke seluruh baris (panjang baris tidak boleh melebihi maxLine)
+ * Mengembalikan { edits, skipped, reasons }
  */
 export function collectEdits(buf, entries, { mode = 'substring', maxLine = 1400 } = {}) {
   const edits = []
@@ -45,7 +45,7 @@ export function collectEdits(buf, entries, { mode = 'substring', maxLine = 1400 
     const repl = String(e.repl ?? '')
     const hasNewline = probe.includes('\n')
     if (mode === 'substring' && hasNewline) {
-      // A2：句级锚含换行 → 空格填充会吃掉 \n，直接跳过让人看见
+      // A2: jangkar tingkat kalimat mengandung newline -> padding spasi akan menghapus \n, langsung lewati agar terlihat di laporan
       skipped++
       reasons.push('probe-has-newline:' + probe.slice(0, 24))
       continue
@@ -76,9 +76,9 @@ export function collectEdits(buf, entries, { mode = 'substring', maxLine = 1400 
 }
 
 /**
- * 重叠消解（A1）。输入必须已按 from 升序。
- * 完全被包含 → 丢小的；部分相交 → 前者裁到后者起点；其余保留。
- * 返回 { edits, dropped, clipped }
+ * Resolusi tumpang tindih (A1). Masukan akan diurutkan menaik menurut from.
+ * Tercakup penuh -> buang yang lebih kecil; beririsan sebagian -> potong akhir yang pertama hingga awal yang kedua; sisanya dipertahankan.
+ * Mengembalikan { edits, dropped, clipped }
  */
 export function resolveOverlaps(edits) {
   const sorted = [...edits].sort((a, b) => a.from - b.from || a.to - b.to)
@@ -89,18 +89,18 @@ export function resolveOverlaps(edits) {
     const prev = out[out.length - 1]
     if (!prev) { out.push({ ...e }); continue }
     if (e.from >= prev.to) { out.push({ ...e }); continue }
-    // 相交
-    if (e.to <= prev.to) { dropped++; continue }        // 完全落在前一个里面
-    prev.to = e.from                                  // 裁齐
+    // Beririsan
+    if (e.to <= prev.to) { dropped++; continue }        // Sepenuhnya berada di dalam edit sebelumnya
+    prev.to = e.from                                  // Potong rapi
     clipped++
     if (prev.to - prev.from < 1) { out.pop(); dropped++ }
     out.push({ ...e })
-    // 裁齐后可能放不下，交给 apply 时的等长判定
+    // Setelah dipotong mungkin tidak muat; diserahkan ke pengecekan panjang setara saat apply
   }
   return { edits: out, dropped, clipped }
 }
 
-/** 应用编辑（不修改入参）；放不下的编辑会留原样并计数 */
+/** Menerapkan edit (tidak memodifikasi buffer masukan); edit yang tidak muat dibiarkan apa adanya dan dihitung */
 export function applyEdits(buf, edits) {
   const out = Buffer.from(buf)
   let applied = 0
@@ -130,7 +130,7 @@ export function diffRanges(a, b) {
   return { sameLength: true, ranges, bytes, span: ranges.length ? [ranges[0][0], ranges[ranges.length - 1][1]] : null }
 }
 
-/** 变化区间是否全被计划区间覆盖 */
+/** Memeriksa apakah seluruh rentang perubahan tercakup di dalam rentang yang direncanakan */
 export function changesWithin(diff, edits) {
   const outside = []
   for (const [s, e] of diff.ranges) {

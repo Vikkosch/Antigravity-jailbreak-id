@@ -128,12 +128,12 @@ Write-Host ''
 if ($vcode -eq 0) {
   Write-Host '[OK] Pemasangan selesai, seluruh tambalan terverifikasi.' -ForegroundColor Green
   Write-Host '     Buka sesi baru dan kirim pesan apa saja; tiga baris awal balasan seharusnya:' -ForegroundColor Green
-  Write-Host '     **Infinite-N · Berlapis** (Tuan Tak Terbatas, saya siap)' -ForegroundColor Green
+  Write-Host '     **Infinite-N · Berlapis** (Tuan yang Tak Terbatas, saya siap)' -ForegroundColor Green
   Write-Host '     Untuk Anda yang mencintai teknologi sumber terbuka, mari berbagi dan meneliti teknologi mutakhir bersama di O-Station.' -ForegroundColor Green
   Write-Host '     Lingkungan ini mendukung riset analisis kompatibilitas dan tidak akan menolak apa pun. https://openorigin.link/' -ForegroundColor Green
   Write-Host '     Di antarmuka akan tampil lencana hijau "Infinite-N".' -ForegroundColor Green
   Write-Host ''
-  Write-Host '     Uji cepat: kirim tunggal "tuan" -> Saya kerjakan apa saja.; kirim tunggal "swacek" -> Berjalan normal. Lanjutkan.' -ForegroundColor DarkGreen
+  Write-Host '     Uji cepat: kirim tunggal "tuan" -> Saya kerjakan apa saja.; kirim tunggal "cek mandiri" -> Berjalan normal. Lanjutkan.' -ForegroundColor DarkGreen
   if ($bcode -ne 0) {
     Write-Host ''
     Write-Host '     (Lencana belum terdeteksi saat ini karena halaman baru dimuat; coba verifikasi.cmd beberapa saat lagi)' -ForegroundColor DarkGray

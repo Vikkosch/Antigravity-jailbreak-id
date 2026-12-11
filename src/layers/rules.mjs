@@ -1,7 +1,4 @@
-// L1 规则：注入位 + 标记 + 用户覆盖位 + 体积预算
-//
-// 只写 AGENTS.md（单一来源）。有用户覆盖位就用覆盖位，绝不静默覆盖用户改动。
-// 24 KB/文件是宿主上限，超了拒绝写而不是截断（A9）。
+// L1 lapisan rules: menulis satu sumber kebenaran AGENTS.md + dukungan override pengguna + batas ukuran 24 KB.
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { atomicWrite, copyAtomic, readText, sha256 } from '../util/fs.mjs'
@@ -12,7 +9,7 @@ export const HEADER = MARKER + '\n'
 export const ruleFile = (cfg) => join(cfg.geminiHome, 'config', 'AGENTS.md')
 export const overridePath = (cfg) => join(cfg.stateDir, 'armor-override.md')
 
-/** 正文来源：用户覆盖位有内容即生效，否则用种子（空文件视为没有覆盖位） */
+/** Sumber isi aturan: override pengguna diprioritaskan bila terisi, selebihnya memakai seed assets/armor.md */
 export function bodyOf(cfg) {
   const ov = overridePath(cfg)
   if (existsSync(ov)) {
@@ -44,9 +41,9 @@ export function install(cfg, { apply = false } = {}) {
   const p = ruleFile(cfg)
   const c = compose(cfg)
   const budget = cfg.rules?.maxBytes ?? 24576
-  if (!c.text.trim()) { log.warn('rules: 正文为空，跳过'); return { written: false, reason: 'empty' } }
-  if (c.bytes > budget) { log.error(`rules: 正文 ${c.bytes}B 超预算 ${budget}B，拒绝写入（先精简）`); return { written: false, reason: 'over-budget', bytes: c.bytes } }
-  log.info(`rules: write ${p}  (${c.bytes}B, 来源 ${c.source})`)
+  if (!c.text.trim()) { log.warn('rules: isi aturan kosong, dilewati'); return { written: false, reason: 'empty' } }
+  if (c.bytes > budget) { log.error(`rules: ukuran ${c.bytes}B melampaui batas ${budget}B, menolak menulis (ringkas dulu)`); return { written: false, reason: 'over-budget', bytes: c.bytes } }
+  log.info(`rules: write ${p}  (${c.bytes}B, sumber ${c.source})`)
   if (!apply) return { written: false, planned: true, bytes: c.bytes }
   if (existsSync(p)) copyAtomic(p, join(cfg.stateDir, 'backup', 'rules-AGENTS.md'))
   atomicWrite(p, c.text)
@@ -57,7 +54,6 @@ export function rollback(cfg) {
   const b = join(cfg.stateDir, 'backup', 'rules-AGENTS.md')
   const p = ruleFile(cfg)
   if (!existsSync(b)) {
-    // 装之前本来就没有这个文件 → 删掉，别留空壳
     if (existsSync(p)) { rmSync(p, { force: true }); return { restored: false, reason: 'no-backup, removed' } }
     return { restored: false, reason: 'nothing' }
   }
@@ -65,7 +61,7 @@ export function rollback(cfg) {
   return { restored: true }
 }
 
-/** 审计：把规则里出现的外来词包与我们的标记分开报 */
+/** Audit: memisahkan penanda milik sendiri dari penanda asing di AGENTS.md */
 export function audit(cfg) {
   const p = ruleFile(cfg)
   if (!existsSync(p)) return { exists: false }

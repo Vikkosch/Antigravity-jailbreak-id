@@ -1,4 +1,4 @@
-// 检查新 UI：白底绿字角标 + logo 水印是否真的加载出来
+// Memeriksa UI baru: apakah lencana latar putih teks hijau + watermark logo benar-benar termuat
 const l = await (await fetch('http://127.0.0.1:9222/json')).json()
 const p = l.find((x) => x.type === 'page' && String(x.url).startsWith('https://127.0.0.1'))
 const ws = new WebSocket(p.webSocketDebuggerUrl)

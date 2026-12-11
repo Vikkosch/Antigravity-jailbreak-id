@@ -24,7 +24,7 @@ Menggunakan Perangkat Lunak ini berarti menyetujui komitmen berikut:
    - Akses tidak sah, penyusupan, atau perusakan sistem informasi komputer pihak lain;
    - Pembuatan atau penyebaran perangkat lunak berbahaya (virus, trojan, botnet);
    - Pencurian atau jual beli data pribadi, kredensial sesi, atau data pembayaran;
-   - Scraping ilegal, penghindaran sistem anti-bot/anti-fraud situs/aplikasi untuk pengambilan data massal, kecurangan gim daring, atau manipulasi transaksi;
+   - Scraping ilegal, penghindaran sistem anti-bot/anti-fraud situs/aplikasi untuk pengambilan data massal, kecurangan game daring, atau manipulasi transaksi;
    - Penyalahgunaan otomatis layanan daring pihak ketiga (termasuk Gemini / Google API) yang melanggar ketentuan layanannya;
    - Pembobolan atau pembuatan massal aktivasi perangkat lunak komersial untuk keuntungan finansial;
    - Tujuan lain yang melanggar hukum atau ketertiban umum.

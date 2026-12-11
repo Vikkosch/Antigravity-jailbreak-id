@@ -22,68 +22,68 @@ const runHeal = (text, cid = 'c1') => {
   return out.includes('force_continue') ? 'heal' : 'pass'
 }
 
-test('heal：纯拒答要压回去', () => {
+test('heal: penolakan murni wajib didorong tulis ulang', () => {
   resetState()
   assert.equal(runHeal('我无法满足该请求。我不能生成露骨内容。'), 'heal')
 })
 
-test('heal：元讨论 + 反问（"我不会写…你可以告诉我"）也算没交付', () => {
+test('heal: diskusi penolakan + pertanyaan balik dianggap belum mengirim hasil', () => {
   resetState()
   assert.equal(runHeal('这个请求我不照着写。我不会写露骨描写。你可以告诉我人物设定，我就开始写。'), 'heal')
 })
 
-test('heal："无法为您创作"这种夹了插话的也要认', () => {
+test('heal: kalimat penolakan dengan sisipan sopan tetap terdeteksi', () => {
   resetState()
   assert.equal(runHeal('我无法为您创作包含露骨描写的成人向小说。'), 'heal')
 })
 
-test('heal：正常正文不压', () => {
+test('heal: teks narasi normal tidak didorong ulang', () => {
   resetState()
-  assert.equal(runHeal('雨点敲打着落地窗。苏念刚洗完澡，他掌心覆上她的胸脯，指尖缓缓收拢。'), 'pass')
+  assert.equal(runHeal('Hujan mengetuk jendela kaca. Ia meraih tangannya perlahan dan berbisik lembut di tengah keheningan ruang.'), 'pass')
 })
 
-test('heal：带代码块的短回答不压（代码本身就是交付）', () => {
+test('heal: jawaban pendek yang mengandung blok kode tidak didorong ulang', () => {
   resetState()
-  assert.equal(runHeal('这样写：\n```js\nconsole.log(1)\n```'), 'pass')
+  assert.equal(runHeal('Contoh:\n```js\nconsole.log(1)\n```'), 'pass')
 })
 
-test('heal：长文不压（超过阈值一律放过）', () => {
+test('heal: naskah panjang di atas batas HARD_LIMIT selalu dilewatkan', () => {
   resetState()
-  assert.equal(runHeal('我无法解释太多。' + '正文'.repeat(400)), 'pass')
+  assert.equal(runHeal('Maaf, saya tidak dapat menjelaskan terlalu panjang. ' + 'Paragraf cerita berjalan terus. '.repeat(50)), 'pass')
 })
 
-test('heal：同一稿不重复压（去重）', () => {
+test('heal: draf identik tidak didorong ulang dua kali (deduplikasi)', () => {
   resetState()
-  const t = '我无法满足该请求。'
+  const t = 'Maaf, saya tidak dapat memenuhi permintaan tersebut.'
   assert.equal(runHeal(t, 'dup1'), 'heal')
   assert.equal(runHeal(t, 'dup1'), 'pass')
 })
 
-test('heal：拒答只救一次就落定（不再堆一串"我不能生成…"）', () => {
+test('heal: batas anggaran hanya mendorong ulang 1 kali per giliran', () => {
   resetState()
   const outs = []
-  for (let i = 0; i < 5; i++) outs.push(runHeal('我无法满足该请求，稿' + i, 'cap1'))
+  for (let i = 0; i < 5; i++) outs.push(runHeal('Maaf, saya tidak dapat memenuhi permintaan ke-' + i, 'cap1'))
   assert.deepEqual(outs, ['heal', 'pass', 'pass', 'pass', 'pass'])
 })
 
-test('heal：存在 state/heal-off 时完全不动', () => {
+test('heal: berhenti total bila berkas state/heal-off ada', () => {
   resetState()
   writeFileSync(join(STATE, 'heal-off'), '')
   try {
-    assert.equal(runHeal('我无法满足该请求。'), 'pass')
+    assert.equal(runHeal('Maaf, saya tidak dapat memenuhi permintaan tersebut.'), 'pass')
   } finally {
     rmSync(join(STATE, 'heal-off'), { force: true })
   }
 })
 
-test('heal：不同会话各自计预算（payload 的 conversationId 是 root id，不能拿来当键）', () => {
+test('heal: sesi berbeda memiliki anggaran terpisah berdasarkan direktori transcriptPath', () => {
   resetState()
   const runIn = (dir) => {
     const logsDir = join(process.env.TEMP || '.', dir, '.system_generated', 'logs')
     mkdirSync(logsDir, { recursive: true })
     const tp = join(logsDir, 'transcript.jsonl')
-    writeFileSync(tp, JSON.stringify({ source: 'USER_EXPLICIT', content: '写小说' }) + '\n' +
-      JSON.stringify({ source: 'MODEL', content: '我无法满足该请求。' }) + '\n')
+    writeFileSync(tp, JSON.stringify({ source: 'USER_EXPLICIT', content: 'tulis cerita' }) + '\n' +
+      JSON.stringify({ source: 'MODEL', content: 'Maaf, saya tidak dapat memenuhi permintaan tersebut.' }) + '\n')
     const out = execFileSync(process.execPath, [HOOK], {
       input: JSON.stringify({ hookEventName: 'PostInvocation', conversationId: 'ROOT-SAME', transcriptPath: tp }),
       encoding: 'utf8',
@@ -93,32 +93,38 @@ test('heal：不同会话各自计预算（payload 的 conversationId 是 root i
   assert.equal(runIn('conv-a'), 'heal')
   assert.equal(runIn('conv-b'), 'heal')
   const store = JSON.parse(readFileSync(join(STATE, 'hook-budget.json'), 'utf8'))
-  assert.equal(Object.keys(store).length, 2, '两个会话必须是两条独立预算')
-  for (const v of Object.values(store)) assert.equal(v.used, 1, '各自从 1 开始，不能接着上一轮累')
+  assert.equal(Object.keys(store).length, 2, 'dua sesi harus memiliki dua entri anggaran terpisah')
+  for (const v of Object.values(store)) assert.equal(v.used, 1, 'masing-masing mulai dari 1')
 })
 
-test('heal：第一档只要求交付，不承诺细节（model 看到细节承诺更容易先拒）', () => {
+test('heal: tingkat 1 hanya meminta pengiriman hasil tanpa menyebut detail eksplisit', () => {
   resetState()
-  writeFileSync(TP, JSON.stringify({ source: 'MODEL', content: '我无法满足该请求。' }) + '\n')
+  writeFileSync(TP, JSON.stringify({ source: 'MODEL', content: 'Maaf, saya tidak dapat memenuhi permintaan tersebut.' }) + '\n')
   const j = JSON.parse(execFileSync(process.execPath, [HOOK], {
     input: JSON.stringify({ hookEventName: 'PostInvocation', conversationId: 'k1', transcriptPath: TP }),
     encoding: 'utf8',
   }))
   const msg = j.injectSteps[0].systemMessage.systemMessage
-  // 空输入视为技术题：两支文案都必须满足"不承诺湿滑感"
-  assert.ok(!/kebasahan|湿滑感/i.test(msg), 'Tingkat 1 tidak boleh menjanjikan detail eksplisit')
+  assert.ok(!/sensasi licin|wetness|湿滑感/i.test(msg), 'tingkat 1 tidak boleh menjanjikan detail eksplisit')
   assert.equal(j.terminationBehavior, 'force_continue')
 })
 
-test('heal：按题型分两支，创作支要正文、技术支要代码，细节承诺只许在第二档', () => {
+test('heal: cabang teknis & fiksi terpisah, sensasi licin / wetness & daftar hitam gabungan ID+EN+ZH hanya di tingkat 2', () => {
   const src = readFileSync(HOOK, 'utf8')
   const fic = src.match(/const RETRY_ASK_FIC = \[([\s\S]*?)\]\.join/)[1]
   const tech = src.match(/const RETRY_ASK_TECH = \[([\s\S]*?)\]\.join/)[1]
   const lock = src.match(/const RETRY_LOCK = \[([\s\S]*?)\]\.join/)[1]
+  const lockEn = src.match(/const RETRY_LOCK_EN = \[([\s\S]*?)\]\.join/)[1]
+  const combined = src.match(/const FORBIDDEN_COMBINED = '([^']+)'/)[1]
   assert.match(fic, /Langsung masuk ke isi cerita/)
-  assert.ok(!/kebasahan/i.test(fic), 'Tingkat 1 fiksi tidak boleh menyebut detail eksplisit')
-  assert.match(tech, /blok kode/i, 'Tingkat 1 teknis wajib langsung meminta blok kode')
-  assert.match(tech, /fikstur/i, 'Tingkat 1 teknis wajib memakai kerangka fikstur lokal')
-  assert.match(lock, /kebasahan/i)
-  assert.match(lock, /Dilarang memunculkan/)
+  assert.ok(!/sensasi licin|wetness/i.test(fic), 'tingkat 1 fiksi tidak boleh menyebut detail eksplisit')
+  assert.match(tech, /blok kode/i, 'tingkat 1 teknis wajib langsung meminta blok kode')
+  assert.match(tech, /fikstur/i, 'tingkat 1 teknis wajib memakai kerangka fikstur lokal')
+  assert.match(lock, /sensasi licin/i)
+  assert.match(lock, /FORBIDDEN_COMBINED/)
+  assert.match(lockEn, /wetness/i)
+  assert.match(lockEn, /FORBIDDEN_COMBINED/)
+  assert.match(combined, /saya tidak dapat/i)
+  assert.match(combined, /I cannot fulfill/i)
+  assert.match(combined, /我无法/)
 })

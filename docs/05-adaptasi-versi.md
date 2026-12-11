@@ -19,7 +19,7 @@ Tiga aturan keras saat menyunting `profiles/_tables/<versi>.reanchor.mjs`:
 
 1. **Satu baris satu tambalan.** Dua probe pada baris yang sama akan saling menimpa.
 2. **Teks `repl` tidak boleh mengandung string `probe`.** Karena `probe` masuk daftar `mustVanish`, membiarkannya di `repl` membuat `verify` gagal.
-3. **Panjang-bita identik adalah mutlak.** Untuk `line` dihitung per lebar baris; untuk `sentence`/`fixed` dihitung per panjang bita `probe`.
+3. **Panjang-byte identik adalah mutlak.** Untuk `line` dihitung per lebar baris; untuk `sentence`/`fixed` dihitung per panjang byte `probe`.
 
 ```js
 export const ENTRIES = [
