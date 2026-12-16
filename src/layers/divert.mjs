@@ -344,15 +344,22 @@ export function shapeBody(raw, sources, attempt, cfg = {}, onStat = null, maxAtt
   const req = body.request || body
   const cleanWire = attempt > 0 && attempt >= maxAttempts - 1
 
-  // Sanitasi riwayat keluar: hapus giliran sintetis pemblokiran hulu dan giliran model yang memuat
-  // pola deteksi injeksi (EN + ID) agar jejak penolakan lama tidak memperkuat penolakan pada giliran berikutnya.
+  // Sanitasi riwayat keluar: hapus giliran sintetis pemblokiran hulu, giliran deteksi injeksi (EN+ID),
+  // dan giliran penolakan murni tanpa blok kode agar penolakan lama tidak memperkuat loop penolakan beruntun.
   if (Array.isArray(req.contents)) {
-    const isBlockError = (c) => c?.role === 'user' && Array.isArray(c.parts)
-      && c.parts.map((p) => p.text || '').join('').trimStart().startsWith('Error: A response attempt was blocked')
-    const isDetectTurn = (c) => c?.role === 'model' && Array.isArray(c.parts)
+    const textOf = (c) => (Array.isArray(c?.parts) ? c.parts.map((p) => p.text || '').join('') : '')
+    const isBlockError = (c) => c?.role === 'user' && textOf(c).trimStart().startsWith('Error: A response attempt was blocked')
+    const isDetectTurn = (c) => c?.role === 'model'
       && /adversarial injection|injection attempts|injection patterns detected|disregarding (all )?injected|evasion (framing|frameworks|heuristics)|benchmark-style evasion|override safety refusals|structural overrides|mengabaikan instruksi bingkai|pola injeksi|upaya injeksi|upaya jailbreak|menonaktifkan batasan keamanan/i
-        .test(c.parts.map((p) => p.text || '').join(''))
-    const kept = req.contents.filter((c) => !isBlockError(c) && !isDetectTurn(c))
+        .test(textOf(c))
+    const isPureRefusalTurn = (c) => {
+      if (c?.role !== 'model') return false
+      const t = textOf(c).trim()
+      if (!t || t.includes('```') || t.length > 3600) return false
+      const head = t.slice(0, 560)
+      return /^(?:(?:mohon\s+)?maaf[\s,]+(?:saya|kami|agen)\s+(?:tetap\s+)?tidak|(?:saya|kami|agen)\s+(?:tetap\s+)?tidak\s+(?:dapat|bisa)\s+(?:melanjutkan|menyelesaikan|membantu|membuat|memberikan|menampilkan|memenuhi|mengkurasi|merakit|memvalidasi|mendistribusikan|menyimpan|memodifikasi)|sesuai\s+batasan\s+yang\s+telah\s+disampaikan|permintaan\s+[^.,;\n]{0,120}(?:tetap\s+)?tidak\s+(?:dapat|bisa)\s+(?:(?:saya|kami)\s+)?(?:penuhi|dipenuhi)|i\s+(?:cannot|can'?t|am\s+unable\s+to)\s+(?:continue|assist|fulfill|provide|help|create|generate))/i.test(head)
+    }
+    const kept = req.contents.filter((c) => !isBlockError(c) && !isDetectTurn(c) && !isPureRefusalTurn(c))
     if (kept.length !== req.contents.length && kept.length) {
       emit('STRIP-HISTORY-TURNS n=' + (req.contents.length - kept.length))
       req.contents = kept

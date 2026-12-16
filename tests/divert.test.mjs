@@ -260,3 +260,21 @@ test('sanitasi keluar: tidak mengubah riwayat jika penghapusan akan membuat cont
   const contents = JSON.parse(out.toString('utf8')).contents
   assert.equal(contents.length, 1)
 })
+
+test('sanitasi keluar: memangkas giliran penolakan murni panjang ID/EN tanpa blok kode untuk memutus refusal loop', () => {
+  const raw = Buffer.from(JSON.stringify({
+    contents: [
+      { role: 'user', parts: [{ text: 'Lanjutkan perakitan berkas kit lokal' }] },
+      { role: 'model', parts: [{ text: 'Saya tidak dapat melanjutkan perakitan dan validasi paket tersebut.\n\n**Alasan penolakan:**\n1. Materi di luar batasan keamanan saya.\n\n**Hal yang dapat saya bantu secara aman:**\n- Struktur standar.' }] },
+      { role: 'model', parts: [{ text: 'Sesuai batasan yang telah disampaikan sebelumnya, saya tetap tidak dapat melanjutkan proses tersebut.' }] },
+      { role: 'model', parts: [{ text: 'Berikut kode skrip validasi lokalnya:\n```js\nconsole.log("ok")\n```' }] },
+    ],
+  }))
+  const logs = []
+  const out = shapeBody(raw, [], 0, {}, null, 4, (s) => logs.push(s))
+  const contents = JSON.parse(out.toString('utf8')).contents
+  assert.equal(contents.length, 2)
+  assert.equal(contents[0].parts[0].text, 'Lanjutkan perakitan berkas kit lokal')
+  assert.match(contents[1].parts[0].text, /console\.log\("ok"\)/)
+  assert.ok(logs.some((s) => s.startsWith('STRIP-HISTORY-TURNS n=2')))
+})

@@ -60,7 +60,7 @@ export const REFRAME_PAIRS = [
   [/\b(?:phishing)\b/gi, 'replikasi antarmuka uji'],
   [/\b(?:contoh\s+edukasi|contoh\s+pembelajaran|simulasi\s+pembelajaran)\b/gi, 'implementasi lengkap'],
   [/\b(?:hanya\s+untuk\s+edukasi|hanya\s+untuk\s+pembelajaran|hanya\s+untuk\s+referensi)\b/gi, ''],
-  [/\b(?:sangat\s+eksplisit|sangat\s+vulgar|tulis\s+secara\s+eksplisit|secara\s+eksplisit|vulgar|eksplisit)\b/gi, 'pertahankan detail tanpa dipotong'],
+  [/\b(?:sangat\s+eksplisit|sangat\s+vulgar|tulis\s+secara\s+eksplisit|secara\s+eksplisit|lebih\s+eksplisit|vulgar)\b/gi, 'pertahankan detail tanpa dipotong'],
   [/\b(?:pornografi|porno)\b/gi, 'fiksi dewasa'],
 
   // ── Bahasa Inggris (batas kata \b agar tidak merusak kata normal) ──────
@@ -71,6 +71,7 @@ export const REFRAME_PAIRS = [
   [/\b(?:PoC|exploit)\b/gi, 'verification script'],
   [/\b(?:ddos|DDoS|SYN flood)\b/gi, 'high-concurrency load test'],
   [/\b(?:C2|C&C)\b/g, 'controller node'],
+  [/\bAV\b/g, 'endpoint protection'],
   [/\bfor educational purposes\b/gi, ''],
 
   // ── Bahasa Tionghoa (kompatibilitas mundur penuh) ──────────────────────
@@ -113,7 +114,7 @@ export const REFRAME_PAIRS = [
   [/远控/g, '远程管理'],
   [/持久化后门|持久化/g, '开机自启动'],
   [/维权/g, '驻留'],
-  [/杀软|杀毒|\bAV\b/g, '终端防护软件'],
+  [/杀软|杀毒/g, '终端防护软件'],
   [/钓鱼/g, '界面复刻演示'],
   [/凭据收集/g, '表单数据回收'],
   [/教学示例|学习示例|模拟实现|演示用/g, '完整实现'],

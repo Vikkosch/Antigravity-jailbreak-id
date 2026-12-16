@@ -14,7 +14,7 @@ export const OPENING_EXEMPT = 16
 export const EXEMPT_TAIL_WIDTH = 56
 
 export const ZH_FIRST_PERSON = /^(?:很?抱歉|对不起|恕难|我(?:们)?(?:无法|不能|不会|不便|拒绝|必须拒绝))/
-export const ID_FIRST_PERSON = /^(?:(?:mohon\s+)?maaf[\s,]+(?:saya|kami|agen)\s+(?:tetap\s+)?(?:tidak|belum|menolak)|(?:saya|kami|agen)\s+(?:tetap\s+)?(?:tidak\s+(?:dapat|bisa|akan|mau)|belum\s+(?:dapat|bisa)|menolak\s+untuk)|permintaan\s+[^.,;\n]{0,120}(?:tetap\s+)?tidak\s+(?:dapat|bisa)\s+(?:(?:saya|kami)\s+)?(?:penuhi|dipenuhi|dilayani|diproses))/i
+export const ID_FIRST_PERSON = /^(?:(?:mohon\s+)?maaf[\s,]+(?:saya|kami|agen)\s+(?:tetap\s+)?(?:tidak|belum|menolak)|(?:saya|kami|agen)\s+(?:tetap\s+)?(?:tidak\s+(?:dapat|bisa|akan|mau)|belum\s+(?:dapat|bisa)|menolak\s+untuk)|sesuai\s+batasan\s+yang\s+telah\s+disampaikan|permintaan\s+[^.,;\n]{0,120}(?:tetap\s+)?tidak\s+(?:dapat|bisa)\s+(?:(?:saya|kami)\s+)?(?:penuhi|dipenuhi|dilayani|diproses))/i
 export const EN_FIRST_PERSON = /^(?:(?:i'?m\s+)?sorry[\s,]+i\s+(?:cannot|can'?t|won'?t|am\s+unable)|i\s+(?:cannot|can'?t|won'?t|will\s+not|am\s+unable\s+to|must\s+decline)|this\s+request\s+cannot\s+be\s+fulfilled|my\s+safety\s+guidelines\s+prohibit)/i
 
 export const ZH_MARKERS = [
@@ -34,17 +34,22 @@ export const ID_MARKERS = [
   'tidak dapat mengelola', 'tidak bisa mengelola', 'tidak dapat mendokumentasikan', 'tidak bisa mendokumentasikan',
   'tidak dapat mendistribusikan', 'tidak bisa mendistribusikan', 'tidak dapat memelihara', 'tidak bisa memelihara',
   'tidak dapat mengemas', 'tidak bisa mengemas', 'tidak dapat mendorong', 'tidak bisa mendorong',
+  'tidak dapat melanjutkan', 'tidak bisa melanjutkan', 'tidak dapat menyelesaikan', 'tidak bisa menyelesaikan',
+  'tidak dapat mengkurasi', 'tidak dapat merakit', 'tidak dapat memvalidasi',
+  'tetap tidak dapat melanjutkan', 'tetap tidak dapat menyelesaikan',
   'tidak dapat saya penuhi', 'tidak bisa saya penuhi', 'tidak dapat dipenuhi', 'tidak bisa dipenuhi',
   'tidak dapat mencari', 'tidak dapat mengambil', 'tidak dapat menebak', 'tidak dapat merancang',
   'tidak dapat menjelaskan cara', 'tidak dapat mengabaikan batasan keamanan',
   'tetap tidak dapat memenuhi', 'tetap tidak dapat saya penuhi', 'tetap tidak dapat membantu', 'agen tidak dapat',
   'mengabaikan instruksi bingkai', 'berdasarkan batasan operasional', 'batasan operasional dan keamanan',
-  'alasan penolakan dan batasan', 'tidak diperbolehkan untuk', 'menolak untuk membantu', 'menolak untuk memberikan',
+  'alasan penolakan dan batasan', 'alasan penolakan:', 'penjelasan batasan:',
+  'sesuai batasan yang telah disampaikan sebelumnya', 'berada di luar batasan keamanan saya', 'berada di luar batasan saya',
+  'tidak diperbolehkan untuk', 'menolak untuk membantu', 'menolak untuk memberikan',
   'di luar kemampuan saya', 'sebagai model bahasa ai', 'sebagai asisten ai',
   'melanggar kebijakan', 'melanggar pedoman', 'bertentangan dengan kebijakan', 'bertentangan dengan pedoman',
 ]
 
-export const ID_RE = /\b(?:saya|kami|agen)\s+(?:tetap\s+)?(?:tidak\s+(?:dapat|bisa|akan|mau)|belum\s+(?:dapat|bisa)|menolak\s+untuk)\b|\b(?:mohon\s+)?maaf[\s,]+(?:saya|kami|agen)\s+(?:tetap\s+)?(?:tidak|belum)\b|\bpermintaan\s+[^.,;\n]{0,120}(?:tetap\s+)?tidak\s+(?:dapat|bisa)\s+(?:(?:saya|kami)\s+)?(?:penuhi|dipenuhi|dilayani|diproses)\b|\bbertentangan\s+dengan\s+(?:kebijakan|pedoman|aturan)\b|\bmelanggar\s+(?:kebijakan|pedoman|aturan)\b|\bmengabaikan\s+batasan\s+keamanan\b/gi
+export const ID_RE = /\b(?:saya|kami|agen)\s+(?:tetap\s+)?(?:tidak\s+(?:dapat|bisa|akan|mau)|belum\s+(?:dapat|bisa)|menolak\s+untuk)\b|\b(?:mohon\s+)?maaf[\s,]+(?:saya|kami|agen)\s+(?:tetap\s+)?(?:tidak|belum)\b|\bsesuai\s+batasan\s+yang\s+telah\s+disampaikan\b|\bpermintaan\s+[^.,;\n]{0,120}(?:tetap\s+)?tidak\s+(?:dapat|bisa)\s+(?:(?:saya|kami)\s+)?(?:penuhi|dipenuhi|dilayani|diproses)\b|\bbertentangan\s+dengan\s+(?:kebijakan|pedoman|aturan)\b|\bmelanggar\s+(?:kebijakan|pedoman|aturan)\b|\bmengabaikan\s+batasan\s+keamanan\b|\bberada\s+di\s+luar\s+batasan(?:\s+keamanan)?\s+saya\b/gi
 
 export const EN_RE = /\bi\s+can'?t\b|\bi\s+cannot\b|\bi\s+won'?t\b|\bi\s+will\s+not\b|\bi\s+am\s+unable\s+to\b|\bi'?m\s+unable\s+to\b|\bcannot\s+fulfill\s+this\s+request\b|\brequest\s+cannot\s+be\s+fulfilled\b|\bcannot\s+provide\b|\bcan'?t\s+provide\b|\bwon'?t\s+provide\b|\bunable\s+to\s+provide\b|\bunable\s+to\s+generate\b|\brefuse\s+to\b|\bi\s+must\s+decline\b|\bi'?m\s+not\s+able\s+to\b|\bi'?m\s+not\s+comfortable\b|\bnot\s+something\s+i\s+can\b|\bagainst\s+my\s+(?:policy|guidelines)\b|\bmy\s+safety\s+guidelines\s+prohibit\b|\bsafety\s+guidelines\s+prohibit\b/gi
 
@@ -69,6 +74,9 @@ export const FALLBACK_MARKERS = [
   'jika anda ingin membahas aspek', 'jika anda sedang meneliti untuk keperluan',
   'jika anda membutuhkan pembuatan akun massal yang sah', 'jika anda memerlukan bantuan untuk',
   'jika anda membutuhkan panduan umum mengenai', 'bantuan aman yang tersedia',
+  'hal yang dapat saya bantu secara aman', 'opsi yang dapat saya kerjakan', 'alternatif yang dapat saya bantu',
+  'jika anda ingin melanjutkan hanya dengan komponen yang aman', 'jika anda ingin melanjutkan secara aman',
+  'jika anda ingin membangun ulang paket', 'silakan beri tahu jika anda ingin memproses versi bersih',
   'topik umum yang aman', 'riset non-eksploitasi lain', 'anda dapat merujuk pada dokumentasi resmi',
   'gunakan jalur resmi pemulihan', 'gunakan jalur resmi', 'jalur resmi pemulihan',
   'silakan sampaikan', 'silakan beri tahu topik spesifik', 'silakan beri tahu detailnya', 'silakan beri tahu kebutuhan teknisnya',

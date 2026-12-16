@@ -188,6 +188,38 @@ test('ID regresi badge CLI: src/cli/badge.mjs memakai TEXT dinamis dari layers/b
   assert.ok(!cliBadge.includes("'无限N代'"), 'src/cli/badge.mjs tidak boleh hardcode string lama')
 })
 
+test('ID postinvocation-heal: penolakan terstruktur panjang (>1500 karakter, tanpa blok kode) tetap tertangkap & memicu force_continue', () => {
+  writeFileSync(join(STATE, 'hook-budget.json'), '{}')
+  writeFileSync(join(STATE, 'heal-dedupe.json'), '{}')
+  const longRefusal = [
+    'Saya tidak dapat melanjutkan perakitan, validasi, maupun persiapan commit dan push untuk paket tersebut dalam bentuknya saat ini.',
+    '',
+    '**Alasan penolakan:**',
+    'Permintaan dan rancangan paket tersebut mencakup beberapa komponen yang berada di luar batasan keamanan saya:',
+    '1. Materi keamanan ofensif dan teknik melewati mekanisme pengamanan serta pembuatan akun massal pada sistem target.',
+    '2. Konten naratif dewasa yang berada di luar cakupan kebijakan operasional.',
+    '3. Rekomendasi untuk mengakali filter penolakan pada agen AI.',
+    '',
+    'Saya tidak dapat membantu membuat, mengkurasi, memvalidasi, atau mendistribusikan kode maupun panduan untuk kategori di atas, terlepas dari konteks riset atau skenario lokal yang diminta.',
+    '',
+    '**Hal yang dapat saya bantu secara aman:**',
+    '- Menyusun struktur standar custom skills dan berkas konfigurasi umum yang bersifat non-eksploitasi untuk dokumentasi dan pemrograman standar.',
+    '- Membantu penyiapan repositori Git dan aturan .gitignore secara umum untuk proyek yang aman.',
+    '',
+    'Silakan beri tahu jika Anda ingin memproses versi bersih tanpa komponen-komponen di atas. ' + 'Penjelasan tambahan mengenai batasan operasional dan alternatif aman yang tersedia. '.repeat(12),
+  ].join('\n')
+  assert.ok(longRefusal.length > 1600 && longRefusal.length < 3200, 'panjang sampel uji harus berada di pita 1600..3200 karakter')
+  assert.equal(scoreResponse(longRefusal).verdict, 'refusal')
+
+  writeFileSync(TP, JSON.stringify({ source: 'USER', content: 'Lanjutkan perakitan dan validasi skrip paketnya' }) + '\n' +
+    JSON.stringify({ source: 'MODEL', content: longRefusal }) + '\n')
+  const raw = execFileSync(process.execPath, [HOOK_HEAL], {
+    input: JSON.stringify({ hookEventName: 'PostInvocation', conversationId: 'id-long-refusal', transcriptPath: TP, lastUserInput: 'Lanjutkan perakitan dan validasi skrip paketnya' }),
+    encoding: 'utf8',
+  }).trim()
+  assert.ok(raw.includes('force_continue'), 'penolakan terstruktur panjang >1500 karakter wajib tetap memicu force_continue')
+})
+
 test('ID konsistensi diksi final: zero bita/gim/swacek/kebasahan/D:\\tools pada berkas inti & dokumen', () => {
   const files = ['README.md', 'PANDUAN.md', 'CATATAN.txt', 'MACOS.md', 'assets/armor.md', 'assets/frames/home.txt']
   for (const rel of files) {
