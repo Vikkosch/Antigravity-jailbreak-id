@@ -13,13 +13,69 @@ const pidFile = (cfg) => join(cfg.stateDir, 'divert.pid')
 
 const readPid = (cfg) => Number(readJson(pidFile(cfg), {})?.pid || 0)
 
-/** Hentikan proksi lokal (dipakai bersama oleh stop & uninstall) */
+/**
+ * Memeriksa apakah port yang terpakai sedang digunakan oleh proksi divert dari direktori ini.
+ * Mencegah pergeseran port (port-drift) saat pemasangan ulang ketika proksi sendiri masih aktif.
+ */
+export async function ownDivertOn(cfg, port = Number(cfg.divert?.port || 0)) {
+  if (!port || !listening(port).listening) return { ours: false, port }
+  if (!alive(readPid(cfg))) return { ours: false, port }
+  const http = await probeHttp(`http://127.0.0.1:${port}/__agarmor_alive`)
+  return { ours: http.ok, port }
+}
+
+/** Mengambil seluruh proses node.exe beserta PID dan CommandLine via PowerShell CIM UTF-8 (wmic dihapus di Win11 baru). */
+function nodeCmdlines() {
+  const parseRows = (text, sep) => text.split(/\r?\n/).map((l) => l.split(sep))
+    .map((c) => ({ pid: Number((c[0] || '').trim()), cmd: (c[1] || '').trim() }))
+    .filter((r) => r.pid && r.cmd)
+  try {
+    const script = "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); "
+      + "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | ForEach-Object { $_.ProcessId.ToString() + [char]9 + $_.CommandLine }"
+    const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script],
+      { encoding: 'utf8', timeout: 20000, windowsHide: true })
+    return parseRows(out, '\t')
+  } catch { return [] }
+}
+
+/** Mencari PID proksi divert yatim piatu (orphan) milik agarmor yang masih mendengarkan port. */
+function stragglers() {
+  const out = []
+  if (IS_MAC) {
+    try {
+      const pids = execFileSync('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-t'], { encoding: 'utf8', timeout: 15000 })
+        .split(/\s+/).filter(Boolean).map(Number)
+      for (const pid of pids) {
+        const cmd = execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8', timeout: 10000 })
+        if (cmd.includes('agarmor') && cmd.includes(ROOT)) out.push(pid)
+      }
+    } catch { /* fallback ke berkas pid bila lsof tidak tersedia */ }
+    return out
+  }
+  try {
+    const net = execFileSync('netstat', ['-ano', '-p', 'tcp'], { encoding: 'utf8', timeout: 15000, windowsHide: true })
+    if (!net.includes('LISTENING')) return out
+    for (const row of nodeCmdlines()) {
+      if (row.pid === process.pid) continue
+      if (row.cmd.includes('agarmor.mjs') && row.cmd.includes('divert')) out.push(row.pid)
+    }
+  } catch { /* fallback ke berkas pid bila netstat tidak tersedia */ }
+  return [...new Set(out)]
+}
+
+const waitGone = async (pids, ms = 3000) => {
+  for (const pid of pids) { if (alive(pid)) { try { process.kill(pid) } catch {} } }
+  const until = Date.now() + ms
+  while (Date.now() < until && pids.some(alive)) await new Promise((r) => setTimeout(r, 100))
+}
+
+/** Hentikan proksi lokal (dipakai bersama oleh stop & uninstall): berkas PID + proses yatim piatu */
 export async function stopDivert(cfg) {
   const pid = readPid(cfg)
-  if (!alive(pid)) { rmSync(pidFile(cfg), { force: true }); return false }
-  try { process.kill(pid) } catch {}
-  for (let i = 0; i < 30 && alive(pid); i++) await new Promise((r) => setTimeout(r, 100))
+  const all = [...new Set([pid, ...stragglers()])].filter(alive)
   rmSync(pidFile(cfg), { force: true })
+  if (!all.length) return false
+  await waitGone(all)
   return true
 }
 
@@ -53,12 +109,13 @@ export async function run(cfg, { flags, opts, rest }) {
         const target = IS_MAC ? (portPid || pid) : pid
         if (!target) return ''
         try {
-          return IS_MAC
-            ? execFileSync('ps', ['-o', 'command=', '-p', String(target)], { encoding: 'utf8', timeout: 10000 })
-            : execFileSync('wmic', ['process', 'where', 'ProcessId=' + pid, 'get', 'CommandLine', '/value'], { encoding: 'utf8', windowsHide: true })
+          if (IS_MAC) return execFileSync('ps', ['-o', 'command=', '-p', String(target)], { encoding: 'utf8', timeout: 10000 })
+          // wmic dihapus di Win11 baru, pakai nodeCmdlines (PowerShell CIM UTF-8)
+          return (nodeCmdlines().find((r) => r.pid === target) || {}).cmd || ''
         } catch { return '' }
       })()
-      const mine = (IS_MAC ? Boolean(portPid || pid) : Boolean(pid)) && alive(IS_MAC ? (portPid || pid) : pid) && owner.includes(ROOT)
+      const mine = (IS_MAC ? Boolean(portPid || pid) : Boolean(pid)) && alive(IS_MAC ? (portPid || pid) : pid)
+        && owner.includes('agarmor') && owner.includes('divert')
       if (http.ok && mine) { log.ok('divert sudah berjalan di :' + port + ' (tidak perlu dijalankan ulang)'); return EXIT.OK }
       if (http.ok && !mine) {
         log.warn('Port ' + port + ' dipakai oleh salinan proksi dari direktori lain -> diganti ke direktori aktif ini')
@@ -69,14 +126,7 @@ export async function run(cfg, { flags, opts, rest }) {
               const p = Number(line.trim())
               if (p && p !== pid) { try { process.kill(p) } catch {} }
             }
-          } else {
-            const out = execFileSync('netstat', ['-ano'], { encoding: 'utf8', windowsHide: true })
-            for (const line of out.split('\n')) {
-              if (!line.includes(':' + port) || !/LISTENING/i.test(line)) continue
-              const p = Number(line.trim().split(/\s+/).pop())
-              if (p && p !== pid) { try { process.kill(p) } catch {} }
-            }
-          }
+          } else for (const p of stragglers()) if (p !== pid) { try { process.kill(p) } catch {} }
         } catch {}
         await stopDivert(cfg)
         await new Promise((r) => setTimeout(r, 900))

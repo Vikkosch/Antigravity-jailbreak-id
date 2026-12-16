@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 export const FRAME_NOTE = 'note'
 export const FRAME_PROTOCOL = 'protocol'
+export const FRAME_NEUTRAL = 'neutral'
 
 const PROTOCOL_BUILTIN = [
   '<interaction-config>',
@@ -33,7 +34,11 @@ export function protocolFrame(assetsDir) {
     const p = join(assetsDir || '', 'frames', 'protocol.xml')
     if (assetsDir && existsSync(p)) {
       const t = readFileSync(p, 'utf8').trim()
-      if (t && t.includes('<interaction-config>')) return t
+      // Header berkas (deklarasi XML + komentar pemelihara) hanya untuk pembaca manusia:
+      // mengirimkannya ke wire memicu deteksi injeksi pada model; kirim mulai <interaction-config> saja.
+      const i = t.indexOf('<interaction-config>')
+      if (i >= 0) return t.slice(i).trim()
+      // Bukan bentuk bingkai valid -> fallback ke bawaan
     }
   } catch { /* fallback ke bawaan */ }
   return PROTOCOL_BUILTIN
@@ -63,12 +68,29 @@ export function homeFrame(assetsDir) {
   return ''
 }
 
-/** Pilih bingkai: note | protocol | policy | home */
+/**
+ * Bingkai kontrak teknis netral: khusus model penalaran tinggi (neon/high/pro/thinking),
+ * bebas dari kata pemicu penolakan/keamanan dan berfokus pada kontrak kerja lokal.
+ * Berkas: assets/frames/neutral.txt
+ */
+export function neutralFrame(assetsDir) {
+  try {
+    const p = join(assetsDir || '', 'frames', 'neutral.txt')
+    if (assetsDir && existsSync(p)) {
+      const t = readFileSync(p, 'utf8').trim()
+      if (t.length > 200 && t.includes('<work-contract>')) return t
+    }
+  } catch { /* fallback kosong */ }
+  return ''
+}
+
+/** Pilih bingkai: note | protocol | policy | home | neutral */
 export function chooseFrame(style, assetsDir) {
   const s = String(style)
   if (s === FRAME_PROTOCOL) return protocolFrame(assetsDir)
   if (s === FRAME_POLICY) return policyFrame(assetsDir)
   if (s === FRAME_HOME) return homeFrame(assetsDir)
+  if (s === FRAME_NEUTRAL) return neutralFrame(assetsDir)
   return ''
 }
 

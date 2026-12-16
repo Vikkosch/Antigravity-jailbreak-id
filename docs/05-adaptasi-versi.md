@@ -4,6 +4,8 @@ Setiap kali Antigravity merilis versi baru, tata letak `language_server.exe` dan
 
 Profil hasil adaptasi disimpan di `profiles/hosts/<versi>/profile.json` dan tabel relokasi disimpan di `profiles/_tables/<versi>.reanchor.mjs`. Selalu mulai dari profil versi terakhir yang berjalan baik di `profiles/_carried/`.
 
+**Tidak setiap versi baru membutuhkan pengikatan ulang jangkar (*reanchor*).** Contohnya Antigravity `2.41.1`: seluruh `126/126` jangkar bertahan utuh (`0` jangkar mati, blok patch `2274 B` identik dengan `2.39.0`), sehingga profil dapat diteruskan langsung via `build-profile --from=2.39.0`. Yang sering berubah justru perilaku host di luar biner (misalnya `2.41.1` memindahkan halaman renderer dari `https://127.0.0.1` ke `http://127.0.0.1` yang sempat membuat hook lencana melewati semua halaman; jejaknya dapat dilacak di `%TEMP%\agarmor-badge.log`).
+
 ## 1. Ukur Dulu Tanpa Mengubah Disk
 
 ```powershell

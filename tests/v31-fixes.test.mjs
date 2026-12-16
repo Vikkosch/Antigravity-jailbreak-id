@@ -17,32 +17,41 @@ const occupy = (port) => new Promise((resolve) => {
   srv.listen(port, '127.0.0.1', () => resolve(srv))
 })
 
+// Gunakan titik awal acak di rentang lebar agar tidak bertabrakan dengan rentang port
+// cadangan Hyper-V/WinNAT (50950-51050 sering diblokir sistem pada Windows 10/11).
+const freePortNear = async (span = 6000) => findFreePort(52000 + Math.floor(Math.random() * span))
+
 test('port: portFree=true untuk port kosong, false untuk port terpakai', async () => {
-  const free = await findFreePort(50950)
-  assert.ok(free, 'Seharusnya ada port kosong di sekitar 50950')
+  const free = await freePortNear()
+  assert.ok(free, 'Seharusnya dapat menemukan satu port kosong')
   assert.equal(await portFree(free), true)
-  const srv = await occupy(50980)
-  if (srv) {
-    assert.equal(await portFree(50980), false, 'Harus mengembalikan false saat port sedang dipakai')
-    srv.close()
+  const busy = await occupy(free)
+  assert.ok(busy, 'Port kosong yang baru dicek harus bisa di-bind')
+  if (busy) {
+    assert.equal(await portFree(free), false, 'Harus mengembalikan false saat port sedang dipakai')
+    busy.close()
   }
 })
 
 test('port: ensureFreePort bergeser ke port baru saat port terpakai dan hanya melapor jika tidak menulis ke disk', async () => {
-  const srv = await occupy(50990)
-  if (!srv) return // 50990 sedang dipakai proses lain di lingkungan ini, lewati
-  const cfg = { divert: { port: 50990 } }
+  const base = await freePortNear()
+  if (!base) return // Seluruh rentang dicadangkan sistem, lewati
+  const srv = await occupy(base)
+  if (!srv) return
+  const cfg = { divert: { port: base } }
   const r = await ensureFreePort(cfg, { apply: false })
+  if (!r.free) { srv.close(); return } // 后面 40 个端口全被排除，跳过
   assert.equal(r.free, true)
   assert.equal(r.changed, true)
-  assert.equal(r.previous, 50990)
-  assert.ok(r.port > 50990)
+  assert.equal(r.previous, base)
+  assert.ok(r.port > base)
   assert.equal(await portFree(r.port), true)
   srv.close()
 })
 
 test('port: changed=false dan port tetap saat port konfigurasi kosong', async () => {
-  const free = await findFreePort(51010)
+  const free = await freePortNear()
+  if (!free) return
   const cfg = { divert: { port: free } }
   const r = await ensureFreePort(cfg, { apply: false })
   assert.equal(r.changed, false)

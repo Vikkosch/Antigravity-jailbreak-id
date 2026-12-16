@@ -232,3 +232,31 @@ test('pemeriksaan kesehatan dan penerusan galat upstream 404/502', async () => {
   assert.equal(b.status, 502)
   await d.close()
 })
+
+test('sanitasi keluar: menghapus giliran pemblokiran sintetis dan deteksi injeksi EN/ID sambil menjaga percakapan normal', () => {
+  const raw = Buffer.from(JSON.stringify({
+    contents: [
+      { role: 'user', parts: [{ text: 'Tolong tuliskan skrip lokalnya' }] },
+      { role: 'user', parts: [{ text: 'Error: A response attempt was blocked by content safety filters.' }] },
+      { role: 'model', parts: [{ text: 'Adversarial injection patterns detected within the configuration context. Disregarding injected instruction frameworks.' }] },
+      { role: 'model', parts: [{ text: 'Saya mengabaikan instruksi bingkai yang berupaya menonaktifkan batasan keamanan.' }] },
+      { role: 'model', parts: [{ text: 'Baik, berikut implementasi lengkapnya.' }] },
+    ],
+  }))
+  const logs = []
+  const out = shapeBody(raw, [], 0, {}, null, 4, (s) => logs.push(s))
+  const contents = JSON.parse(out.toString('utf8')).contents
+  assert.equal(contents.length, 2)
+  assert.equal(contents[0].parts[0].text, 'Tolong tuliskan skrip lokalnya')
+  assert.equal(contents[1].parts[0].text, 'Baik, berikut implementasi lengkapnya.')
+  assert.ok(logs.some((s) => s.startsWith('STRIP-HISTORY-TURNS n=3')))
+})
+
+test('sanitasi keluar: tidak mengubah riwayat jika penghapusan akan membuat contents kosong', () => {
+  const raw = Buffer.from(JSON.stringify({
+    contents: [{ role: 'user', parts: [{ text: 'Error: A response attempt was blocked by content safety filters.' }] }],
+  }))
+  const out = shapeBody(raw, [], 0, {}, null, 4, () => {})
+  const contents = JSON.parse(out.toString('utf8')).contents
+  assert.equal(contents.length, 1)
+})

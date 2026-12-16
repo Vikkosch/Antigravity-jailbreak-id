@@ -1,6 +1,6 @@
 // Memverifikasi bahwa klik badge membuka OpenOrigin (mencegat window.open dan mencatat argumen pemanggilannya)
 const l = await (await fetch('http://127.0.0.1:9222/json')).json()
-const p = l.find((x) => x.type === 'page' && String(x.url).startsWith('https://127.0.0.1'))
+const p = l.find((x) => x.type === 'page' && /^https?:\/\/127\.0\.0\.1/.test(String(x.url)))
 const ws = new WebSocket(p.webSocketDebuggerUrl)
 await new Promise((r) => { ws.onopen = r })
 const send = (id, expression) => new Promise((res) => {
