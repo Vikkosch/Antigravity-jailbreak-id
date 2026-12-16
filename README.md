@@ -23,6 +23,10 @@ Proyek induk asli: [Minglink/Antigravity-jailbreak](https://github.com/Minglink/
 
 </div>
 
+> [!CAUTION]
+> **PERINGATAN RISIKO AKUN (POTENSI BAN / SUSPEND / PEMBATASAN):**
+> **Penggunaan alat ini memodifikasi berkas lokal klien dan lalu lintas permintaan ke server pihak ketiga. Terdapat risiko nyata akun Anda dapat dikenai peringatan, pembatasan kuota (*rate-limit*), penangguhan sementara (*suspend*), hingga pemblokiran permanen (*ban*) apabila terdeteksi melanggar Ketentuan Layanan (*Terms of Service*) penyedia layanan AI. Sangat disarankan menggunakan akun uji/sekunder, bukan akun utama. Seluruh risiko akun, kehilangan data, dan konsekuensi hukum sepenuhnya menjadi tanggung jawab pengguna.**
+
 ---
 
 ## Mengapa Penolakan Terjadi

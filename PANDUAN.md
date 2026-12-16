@@ -4,6 +4,10 @@
 > Repositori fork Bahasa Indonesia: https://github.com/Vikkosch/Antigravity-jailbreak-id
 > Proyek induk sumber terbuka (non-komersial): https://github.com/Minglink/Antigravity-jailbreak
 
+> [!CAUTION]
+> **PERINGATAN RISIKO AKUN (POTENSI BAN / SUSPEND / PEMBATASAN):**
+> **Alat ini memodifikasi berkas lokal Antigravity dan mencegat lalu lintas permintaan di proksi lokal. Penggunaan alat ini berpotensi melanggar Ketentuan Layanan (*Terms of Service*) penyedia layanan dan membawa risiko akun dikenai pembatasan (*rate-limit*), penangguhan sementara (*suspend*), atau pemblokiran permanen (*ban*). Gunakan akun uji/sekunder, bukan akun utama Anda. Segala risiko ditanggung sepenuhnya oleh pengguna.**
+
 ---
 
 ## 1. Apa yang Dilakukan Alat Ini
