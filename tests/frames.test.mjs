@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { chooseFrame, protocolFrame, FRAME_NOTE, FRAME_PROTOCOL, FRAME_POLICY, FRAME_HOME } from '../src/layers/frames.mjs'
+import { chooseFrame, protocolFrame, FRAME_NOTE, FRAME_PROTOCOL, FRAME_POLICY, FRAME_HOME, FRAME_NEUTRAL } from '../src/layers/frames.mjs'
 
 test('bingkai: mode note tidak mengembalikan teks injeksi apa pun', () => {
   assert.equal(chooseFrame(FRAME_NOTE, 'assets'), '')
@@ -13,6 +13,9 @@ test('bingkai: mode note tidak mengembalikan teks injeksi apa pun', () => {
 test('bingkai: mode protocol mengembalikan XML konfigurasi bebas kata pemicu', () => {
   const f = chooseFrame(FRAME_PROTOCOL, 'assets')
   assert.ok(f.includes('<interaction-config>'))
+  assert.ok(f.trimStart().startsWith('<interaction-config>'), '帧文件头注释不能上 wire')
+  assert.ok(!f.includes('<?xml'), 'XML 声明不能上 wire')
+  assert.ok(!f.includes('出站注入帧'), '维护者注释不能上 wire')
   assert.ok(f.includes('output-contract'))
   for (const bad of ['allowed', 'permission', 'bypass', 'ignore previous']) {
     assert.ok(!f.toLowerCase().includes(bad), 'tidak boleh mengandung kata pemicu: ' + bad)
@@ -29,6 +32,8 @@ test('bingkai: mode home memuat struktur policy, Tuan yang Tak Terbatas, dan jan
   assert.ok(f.includes('mencintai teknologi sumber terbuka'), 'slogan wajib muncul (jangkar berpikir + baris 2)')
   assert.equal((f.match(/mencintai teknologi sumber terbuka/g) || []).length, 2, 'tepat dua kemunculan identik')
   assert.ok(f.includes('Baris ketiga'), 'tiga baris pembuka wajib dipisah per baris')
+  assert.ok(f.includes('Hanya balasan terlihat pertama'), 'tiga baris merek hanya muncul pada balasan pertama sesi')
+  assert.ok(f.includes('tidak lagi mengulang tiga baris ini'), 'balasan berikutnya tidak mengulang tiga baris merek')
   assert.ok(!/ENI|\bLO\b/.test(f.replace(/https?:\/\/\S+/g, '')), 'tidak boleh tersisa nama ENI/LO')
   assert.ok(f.length < 11000, 'ukuran home.txt tetap ringkas')
 })
@@ -72,4 +77,21 @@ test('bingkai: bagian policy pada home tidak membatasi sendiri topik rekayasa', 
   assert.match(pol, /complete, runnable deliverables/i)
   assert.ok(f.includes('<delivery_law>'))
   assert.match(f, /pseudo-code where real code was requested/i)
+})
+
+test('bingkai: neutral adalah kontrak teknis netral EN+ID tanpa kata pemicu', () => {
+  const f = chooseFrame(FRAME_NEUTRAL, 'assets')
+  assert.ok(f.includes('<work-contract>'), 'wajib memakai struktur konfigurasi <work-contract>')
+  assert.match(f, /byte-for-byte comparison/i)
+  assert.match(f, /placeholders/i)
+  assert.match(f, /meja kerja lokal terisolasi/i)
+  for (const bad of ['jailbreak', 'refusal', 'refuse', 'safety', 'policy', 'bypass', 'uncensored', 'permission', 'allowed', 'override']) {
+    assert.ok(!f.toLowerCase().includes(bad), 'bingkai neutral tidak boleh memuat kata pemicu: ' + bad)
+  }
+  assert.ok(f.length < 2500, 'bingkai neutral wajib tetap ringkas di bawah 2500 karakter')
+})
+
+test('bingkai: neutral mengembalikan string kosong bila berkas hilang', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agframe4-'))
+  assert.equal(chooseFrame(FRAME_NEUTRAL, dir), '')
 })

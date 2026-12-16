@@ -15,10 +15,16 @@ function Stop-AntigravityAndWait {
     $procs = @(Get-Process -Name $n -ErrorAction SilentlyContinue)
     if ($procs.Count -eq 0) { continue }
     $killed += $procs.Count
+    # Jika PID sudah keluar bersama pohon proses induk, taskkill menulis ERROR ke stderr dan
+    # memicu terminating error saat $ErrorActionPreference='Stop'. Turunkan sementara ke Continue.
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     foreach ($p in $procs) {
+      if (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { continue }
       # /T = hentikan beserta pohon subproses; /F = paksa
-      & taskkill.exe /F /T /PID $p.Id 2>$null | Out-Null
+      & taskkill.exe /F /T /PID $p.Id 2>&1 | Out-Null
     }
+    $ErrorActionPreference = $prevEap
   }
   if ($killed -eq 0) { return 0 }
 

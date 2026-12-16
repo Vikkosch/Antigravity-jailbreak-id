@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { openAsar } from '../src/host/asar/read.mjs'
-import { injectBadge, MARK, BADGE_JS, badgeJs, logoSrc, TARGET_ENTRY } from '../src/layers/badge.mjs'
+import { injectBadge, MARK, BADGE_JS, badgeJs, logoSrc, TARGET_ENTRY, badgeBlock, HUB_RE } from '../src/layers/badge.mjs'
 import { buildAsar } from './_helpers.mjs'
 
 const asarWith = (main) => {
@@ -71,4 +71,17 @@ test('gambar watermark: aset base64 tersedia dan dapat dibaca', () => {
 test('ekspor kompatibilitas: BADGE_JS tetap berupa string', () => {
   assert.equal(typeof BADGE_JS, 'string')
   assert.ok(BADGE_JS.includes('agarmor-badge'))
+})
+
+// Mulai Antigravity 2.41.1, halaman renderer pindah dari https://127.0.0.1 ke http://127.0.0.1.
+test('deteksi halaman host: menerima loopback http dan https, menolak situs luar', () => {
+  const re = new RegExp(HUB_RE)
+  assert.ok(re.test('http://127.0.0.1:52053/#t=abc'), 'Halaman http 2.41.1 wajib lolos')
+  assert.ok(re.test('https://127.0.0.1:59291/c/067b7abe'), 'Halaman https 2.39 wajib tetap lolos')
+  assert.ok(!re.test('https://example.com/'), 'Situs eksternal tidak boleh diinjeksi')
+})
+
+test('kode hook yang diinjeksi memakai regex ganda http/https', () => {
+  const block = badgeBlock({ watermark: false })
+  assert.match(block, /\/\^https\?:\\\/\\\/127\\\.0\\\.0\\\.1\//)
 })

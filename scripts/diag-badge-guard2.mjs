@@ -1,6 +1,6 @@
 // Evaluasi tunggal: uji mandiri selama 3 detik di halaman dan laporkan apakah penjaga aktif serta badge dipulihkan
 const list = await (await fetch('http://127.0.0.1:9222/json')).json()
-const t = list.find((x) => x.type === 'page' && String(x.url).startsWith('https://127.0.0.1'))
+const t = list.find((x) => x.type === 'page' && /^https?:\/\/127\.0\.0\.1/.test(String(x.url)))
 if (!t) { console.log('no-app-page', list.map((x) => x.type + ':' + String(x.url).slice(0, 30))); process.exit(0) }
 
 const ws = new WebSocket(t.webSocketDebuggerUrl)

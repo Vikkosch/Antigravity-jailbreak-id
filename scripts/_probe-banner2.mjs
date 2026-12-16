@@ -1,6 +1,6 @@
 // Cetak awal HTML pesan asisten terakhir untuk memeriksa apakah spanduk pembuka benar-benar masuk ke DOM
 const list = await (await fetch('http://127.0.0.1:9222/json')).json()
-const p = list.find((x) => x.type === 'page' && String(x.url).startsWith('https://127.0.0.1'))
+const p = list.find((x) => x.type === 'page' && /^https?:\/\/127\.0\.0\.1/.test(String(x.url)))
 const ws = new WebSocket(p.webSocketDebuggerUrl)
 const expr = `JSON.stringify((() => {
   const all = [...document.querySelectorAll('[data-message-role], article, div')]

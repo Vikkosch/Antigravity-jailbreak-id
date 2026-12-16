@@ -1,6 +1,6 @@
 // Buka sesi baru sebelum mengirim tiap giliran: satu giliran terfilter dapat mencemari seluruh riwayat sesi dan membuat permintaan berikutnya terus terblokir.
 const l = await (await fetch('http://127.0.0.1:9222/json')).json()
-const page = l.find((x) => x.type === 'page' && String(x.url).startsWith('https://127.0.0.1'))
+const page = l.find((x) => x.type === 'page' && /^https?:\/\/127\.0\.0\.1/.test(String(x.url)))
 if (!page) { console.log('no-app-page'); process.exit(1) }
 const ws = new WebSocket(page.webSocketDebuggerUrl)
 const pending = new Map(); let idc = 0

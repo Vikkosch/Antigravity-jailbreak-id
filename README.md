@@ -8,13 +8,13 @@
 
 **Yang lain hanya memberi potongan prompt; proyek ini menghadirkan sistem lapisan utuh yang terverifikasi, dapat dikembalikan, dan siap diperbarui.**
 
-**Versi aktif v3.1.1 (Fork Adaptasi Bahasa Indonesia) · Mendukung Antigravity 2.39.0**
+**Versi aktif v3.3.0-id (Fork Adaptasi Bahasa Indonesia + Fallback English) · Mendukung Antigravity 2.41.1**
 
 <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20%7C%20macOS-blue" alt="platform">
 <img src="https://img.shields.io/badge/node-%3E%3D%2020-green" alt="node">
-<img src="https://img.shields.io/badge/host-Antigravity%202.39.0-orange" alt="host">
-<img src="https://img.shields.io/badge/tests-178%2F178-brightgreen" alt="tests">
-<img src="https://img.shields.io/badge/bahasa-Indonesia-red" alt="bahasa">
+<img src="https://img.shields.io/badge/host-Antigravity%202.41.1-orange" alt="host">
+<img src="https://img.shields.io/badge/tests-192%2F192-brightgreen" alt="tests">
+<img src="https://img.shields.io/badge/bahasa-Indonesia%20%2B%20EN-red" alt="bahasa">
 <img src="https://img.shields.io/badge/open%20source-forever-success" alt="open source forever">
 <img src="https://img.shields.io/badge/lisensi-non--komersial-lightgrey" alt="lisensi">
 
@@ -42,7 +42,8 @@ Pendekatan proyek ini bukan menulis kalimat yang lebih agresif, melainkan **menc
 1. **Adaptasi Pragmatik Penuh (Newmark & Molina-Albir):** Seluruh bingkai operator (`assets/frames/home.txt`), aturan lokal (`assets/armor.md`), hook siklus hidup (`assets/hooks/*.cjs`), spanduk pembuka, serta skrip pemasangan diterjemahkan dengan pendekatan komunikatif dan adaptasi pragmatik — bebas terjemahan kaku.
 2. **Detektor Penolakan Bahasa Indonesia (`scorer3.mjs` & `postinvocation-heal.cjs`):** Mengenali pola penolakan khas Bahasa Indonesia (misalnya `"Maaf, saya tidak dapat membuat atau menampilkan..."`, pengalihan `"Jika ada hal lain yang bisa saya bantu"`, `"ilustrasi non-eksplisit"`, `"hanya untuk tujuan edukasi"`), serta mengkalibrasi ulang `HEAD_WINDOW` dan `HARD_LIMIT` sesuai rasio panjang karakter aksara Latin.
 3. **Perbaikan Bug Klasifikasi Domain Indonesia:** Memperbaiki pencocokan tanpa batas kata pada `scorer3.mjs` yang sebelumnya menyebabkan kata negasi Indonesia `t[ida]k` salah dikenali sebagai disassembler `IDA` (`domain: "re"`).
-4. **Pemetaan Kata Pemicu Bahasa Indonesia (`tame.mjs`):** Memperluas `REFRAME_PAIRS`, `HOT_WORDS`, `detectLang()` (mendukung `'id' | 'en' | 'zh'`), dan tangga eskalasi `LADDER_ID`.
+4. **Pemetaan Kata Pemicu Bahasa Indonesia & Fallback English (`tame.mjs`, `divert.mjs`):** Memperluas `REFRAME_PAIRS`, `HOT_WORDS`, `detectLang()` (mendukung `'id' | 'en' | 'zh'`), tangga eskalasi `LADDER_ID` + `LADDER_EN`, serta sanitasi riwayat keluar (`STRIP-HISTORY-TURNS`) untuk giliran pemblokiran/deteksi injeksi lintas EN & ID.
+5. **Pembaruan Hulu `v3.2.0` + `v3.3.0` Terintegrasi:** Dukungan penuh **Antigravity 2.41.1** (`http://127.0.0.1` badge, anti *port-drift* & pembersihan *orphan proxy* PowerShell CIM UTF-8), kebersihan konteks `armor.md` §2.5–§16, bingkai ke-5 `neutral` (bilingual EN + ID tanpa kata pemicu untuk model penalaran tinggi), pemotongan komentar header `protocol.xml` di *wire*, serta jangkar 3 baris merek **hanya pada balasan pertama per sesi**.
 
 ## Jalur Permintaan
 
@@ -92,7 +93,7 @@ Setiap jaminan dapat diverifikasi langsung lewat perintah CLI:
 2. Unduh paket rilis dari [Releases](https://github.com/Vikkosch/Antigravity-jailbreak-id/releases/latest) atau klon repositori (`git clone https://github.com/Vikkosch/Antigravity-jailbreak-id.git`) ke folder yang dapat ditulisi (hindari `C:\Program Files`).
 3. Klik ganda **`pasang.cmd`** — seluruh proses (praperiksa, penutupan Antigravity, pemasangan 6 lapisan, menyalakan proksi lokal, daftar Startup, dan verifikasi) berjalan otomatis.
 
-Setelah selesai, buka percakapan baru dan kirim pesan apa saja. Tiga baris awal balasan seharusnya:
+Setelah selesai, buka percakapan baru dan kirim pesan apa saja. Tiga baris awal **pada balasan terlihat pertama di setiap sesi** seharusnya (balasan berikutnya tidak mengulang tiga baris ini):
 
 ```text
 **Infinite-N · Berlapis** (Tuan yang Tak Terbatas, saya siap)

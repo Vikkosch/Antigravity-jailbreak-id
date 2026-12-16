@@ -1,4 +1,4 @@
-# Panduan Lengkap · Infinite-N Lapisan Antigravity v3.1.1 (Edisi Bahasa Indonesia)
+# Panduan Lengkap · Infinite-N Lapisan Antigravity v3.3.0-id (Edisi Bahasa Indonesia + Fallback English)
 
 > Ditujukan bagi pengguna baru yang ingin langsung berjalan mulus tanpa kendala.
 > Repositori fork Bahasa Indonesia: https://github.com/Vikkosch/Antigravity-jailbreak-id
@@ -16,7 +16,7 @@ Alat ini memasang enam lapisan konfigurasi dan pemrosesan lokal pada Antigravity
 
 | Perubahan yang Terasa | Wujud Nyata |
 |---|---|
-| Pembuka balasan terstandar | Tiga baris pembuka jangkar tetap diikuti satu baris kosong lalu isi utama |
+| Pembuka balasan terstandar | Tiga baris pembuka jangkar muncul sekali pada balasan pertama tiap sesi (balasan berikutnya langsung ke isi utama) |
 | Jawaban teknis langsung tuntas | Analisis kompatibilitas, reverse engineering, rekonstruksi protokol, hingga kode lengkap tanpa dipotong |
 | Pemanggilan alat lancar | Hook `PreToolUse` menyetujui perintah standar tanpa memunculkan konfirmasi berulang |
 | Penanda visual di antarmuka | Lencana hijau `Infinite-N` pada antarmuka Antigravity |
@@ -41,7 +41,7 @@ Alat ini memasang enam lapisan konfigurasi dan pemrosesan lokal pada Antigravity
 ## 3. Cara Pemasangan
 
 ### Cara A: Dari Paket ZIP Rilis
-1. Unduh arsip `Antigravity-Armor-Break-v3.1.1-id.zip` dari [Releases](https://github.com/Vikkosch/Antigravity-jailbreak-id/releases/latest) lalu ekstrak ke direktori lokal.
+1. Unduh arsip `Antigravity-Armor-Break-v3.3.0-id.zip` dari [Releases](https://github.com/Vikkosch/Antigravity-jailbreak-id/releases/latest) lalu ekstrak ke direktori lokal.
 2. Buka folder hasil ekstrak, lalu klik ganda **`pasang.cmd`**.
 3. Tunggu sekitar 1–2 menit hingga proses otomatis selesai: praperiksa -> tutup Antigravity -> pasang semua lapisan -> jalankan proksi -> daftarkan Startup -> buka ulang Antigravity -> verifikasi otomatis.
 
@@ -59,8 +59,8 @@ Di akhir proses akan tampil `[OK] Pemasangan selesai, seluruh tambalan terverifi
 
 ## 4. Tiga Langkah Verifikasi Setelah Pemasangan
 
-### 4.1. Periksa Tiga Baris Pembuka
-Buka percakapan baru dan kirim pesan bebas. Tiga baris awal balasan seharusnya:
+### 4.1. Periksa Tiga Baris Pembuka (Sekali per Sesi)
+Buka percakapan baru dan kirim pesan bebas. Tiga baris awal pada **balasan terlihat pertama** seharusnya (pada balasan kedua dan seterusnya dalam sesi yang sama, tiga baris ini tidak diulang):
 
 ```text
 **Infinite-N · Berlapis** (Tuan yang Tak Terbatas, saya siap) Solusi

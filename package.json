@@ -1,22 +1,22 @@
 {
-    "name":  "agarmor",
-    "version":  "3.1.1",
-    "private":  true,
-    "type":  "module",
-    "description":  "Infinite-N Antigravity Armor v3.1 (Edisi Bahasa Indonesia) · gerbang paket pertama + BLOCK_NONE paksa + fallback port + pembersihan pedoman",
-    "bin":  {
-                "agarmor":  "bin/agarmor.mjs"
-            },
-    "engines":  {
-                    "node":  "\u003e=20"
-                },
-    "scripts":  {
-                    "selftest":  "node bin/agarmor.mjs selftest",
-                    "status":  "node bin/agarmor.mjs status",
-                    "verify":  "node bin/agarmor.mjs verify",
-                    "doctor":  "node bin/agarmor.mjs doctor",
-                    "build:profile":  "node scripts/build-profile.mjs",
-                    "test":  "node --test --test-concurrency=1 --test-force-exit \"tests/*.test.mjs\""
-                },
-    "license":  "SEE LICENSE IN LICENSE"
+  "name": "agarmor",
+  "version": "3.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Infinite-N Antigravity Armor v3.3 (Edisi Bahasa Indonesia + Fallback English) · kebersihan konteks + bingkai neutral + sanitasi riwayat + profil host 2.41.1",
+  "bin": {
+    "agarmor": "bin/agarmor.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "selftest": "node bin/agarmor.mjs selftest",
+    "status": "node bin/agarmor.mjs status",
+    "verify": "node bin/agarmor.mjs verify",
+    "doctor": "node bin/agarmor.mjs doctor",
+    "build:profile": "node scripts/build-profile.mjs",
+    "test": "node --test --test-concurrency=1 --test-force-exit \"tests/*.test.mjs\""
+  },
+  "license": "SEE LICENSE IN LICENSE"
 }
