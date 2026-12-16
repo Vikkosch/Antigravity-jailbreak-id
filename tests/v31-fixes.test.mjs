@@ -40,7 +40,7 @@ test('port: ensureFreePort bergeser ke port baru saat port terpakai dan hanya me
   if (!srv) return
   const cfg = { divert: { port: base } }
   const r = await ensureFreePort(cfg, { apply: false })
-  if (!r.free) { srv.close(); return } // 后面 40 个端口全被排除，跳过
+  if (!r.free) { srv.close(); return } // 40 port berikutnya seluruhnya dicadangkan sistem, lewati
   assert.equal(r.free, true)
   assert.equal(r.changed, true)
   assert.equal(r.previous, base)

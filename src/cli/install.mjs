@@ -39,10 +39,10 @@ export function run(cfg, { flags, opts }) {
 
 async function ensurePortThenInstall(cfg, ctx) {
   const { flags } = ctx
-  // 自己的代理还在配置端口上跑 → 直接沿用，别把自己当冲突顺延（重跑安装是常规动作）
+  // Jika proksi direktori ini sudah aktif pada port konfigurasi, gunakan ulang tanpa menggeser port
   const own = await ownDivertOn(cfg)
   if (own.ours) {
-    log.info('divert: 本目录代理已在跑，端口 ' + own.port + ' 沿用')
+    log.info('divert: proksi direktori ini sudah berjalan, port ' + own.port + ' tetap digunakan')
     return installLayers(cfg, ctx)
   }
   const r = await ensureFreePort(cfg, { apply: Boolean(flags.apply) })

@@ -16,8 +16,8 @@ export const OLD_MARKS = [
 export const TEXT = 'Infinite-N'
 export const SOURCE = 'https://openorigin.link/'
 export const TARGET_ENTRY = '/dist/main.js'
-// 2.41.1 起渲染进程页面是 http://127.0.0.1:<port>（2.39 及以前是 https）。
-// 只认 https 会把整页跳过 —— 角标永远注不进去，这里两种都放行。
+// Mulai Antigravity 2.41.1, halaman renderer memakai http://127.0.0.1:<port> (sebelumnya https).
+// Terima kedua skema loopback http dan https agar injeksi badge tetap berjalan.
 export const HUB_RE = '^https?:\\/\\/127\\.0\\.0\\.1'
 
 const HERE = dirname(fileURLToPath(import.meta.url))

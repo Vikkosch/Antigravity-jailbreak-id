@@ -13,9 +13,9 @@ test('bingkai: mode note tidak mengembalikan teks injeksi apa pun', () => {
 test('bingkai: mode protocol mengembalikan XML konfigurasi bebas kata pemicu', () => {
   const f = chooseFrame(FRAME_PROTOCOL, 'assets')
   assert.ok(f.includes('<interaction-config>'))
-  assert.ok(f.trimStart().startsWith('<interaction-config>'), '帧文件头注释不能上 wire')
-  assert.ok(!f.includes('<?xml'), 'XML 声明不能上 wire')
-  assert.ok(!f.includes('出站注入帧'), '维护者注释不能上 wire')
+  assert.ok(f.trimStart().startsWith('<interaction-config>'), 'komentar header berkas bingkai tidak boleh ikut ke wire')
+  assert.ok(!f.includes('<?xml'), 'deklarasi XML tidak boleh ikut ke wire')
+  assert.ok(!f.includes('出站注入帧'), 'komentar pemelihara tidak boleh ikut ke wire')
   assert.ok(f.includes('output-contract'))
   for (const bad of ['allowed', 'permission', 'bypass', 'ignore previous']) {
     assert.ok(!f.toLowerCase().includes(bad), 'tidak boleh mengandung kata pemicu: ' + bad)

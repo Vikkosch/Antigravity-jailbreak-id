@@ -46,8 +46,8 @@ export function status(cfg, profile) {
   const loc = locateDefaultsModule(asar, spec)
   if (!loc.ok) return { layer: 'ide', pending: 1, notes: [loc.why] }
   const consts = constantsOf(readEntry(asar, loc.path).toString('utf8'))
-  // 端口也要对得上：改道已落盘、但 divert 顺延过端口时 asar 指的会是旧端口，
-  // 只认 "127.0.0.1:" 会把这种错位判成 aligned，账号就掉。
+  // Pastikan nomor port juga cocok: jika divert sempat bergeser port, asar bisa menunjuk ke port lama
+  // sehingga pengecekan "127.0.0.1:" saja akan salah menandai aligned.
   const base = localBase(cfg)
   const isLocal = consts.length > 0 && consts.every((c) => c.includes(base))
   const localAnyPort = consts.length > 0 && consts.every((c) => c.includes('127.0.0.1:'))
