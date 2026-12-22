@@ -1,11 +1,11 @@
 // Pengurai argumen CLI: hanya menerima bendera/opsi daftar putih agar salah ketik langsung ditolak.
 export const FLAGS = new Set([
   'apply', 'json', 'force', 'force-foreign', 'dry', 'with-acl', 'clean', 'with-hosts',
-  'help', 'version', 'all', 'verbose',
+  'help', 'version', 'all', 'verbose', 'watchdog', 'lite',
 ])
 export const OPTS = new Set([
   'layer', 'workspaces', 'attempts', 'target', 'gate-mode', 'accept', 'accept-all',
-  'dir', 'out', 'host', 'patches', 'limit', 'mode', 'port', 'id', 'cdp',
+  'dir', 'out', 'host', 'patches', 'limit', 'mode', 'port', 'id', 'cdp', 'interval',
 ])
 
 export class ArgError extends Error {}
@@ -47,12 +47,12 @@ export const USAGE = `agarmor <perintah> [opsi]
   verify   [--json] [--layer=]          Audit & verifikasi tiap lapisan
   doctor   [--json]                     Gerbang pemeriksaan lingkungan
   host probe [--json]                   Profil host / kesehatan jangkar / bentuk biner
-  install  [--apply] [--layer=]         Pemasangan berlapis (bawaan dry-run)
+  install  [--apply] [--layer=] [--lite] Pemasangan berlapis (bawaan dry-run, --lite mode ringan)
   ensure   [--apply] [--force]          Pemulihan otomatis idempoten
   rollback --layer=                     Pengembalian satu lapisan ke asal
   uninstall [--apply]                   Pencopotan menyeluruh semua lapisan
   reanchor [--accept=|--accept-all]     Jalur relokasi jangkar biner
-  divert   <start|stop|status>          Proksi pengalihan lokal
+  divert   <start|stop|status|watchdog> Proksi pengalihan lokal (--watchdog aktifkan watchdog)
   rules    <audit|disarm>               Audit / nonaktifkan lapisan aturan
   armor    <status|edit|reset>          Pengelola berkas teks armor lokal
   probe    <bank|measure|alive> [--gate-mode=observe|enforce]

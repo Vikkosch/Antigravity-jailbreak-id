@@ -9,6 +9,7 @@ import { remainingMs } from '../state/settle.mjs'
 import { scriptDrift, hasBom, hookLiveness } from '../layers/hooks.mjs'
 import * as baseline from '../layers/baseline.mjs'
 import * as rules from '../layers/rules.mjs'
+import * as cli from '../layers/cli.mjs'
 import { status as updateStatus } from '../layers/update.mjs'
 import { MARK as BADGE_MARK } from '../layers/badge.mjs'
 import { processRunning } from '../probe/alive.mjs'
@@ -38,6 +39,7 @@ export const RED_LABEL = {
   hookDead: 'Hook gagal dijalankan (sejak 2.39 bersifat fail-open sehingga tidak bekerja senyap)',
   baselinePending: 'L0 baseline belum selaras',
   rulesPending: 'L1 rules belum selaras',
+  cliPending: 'agy CLI layer belum selaras',
 }
 
 export function collectStatus(cfg) {
@@ -126,7 +128,11 @@ export function collectStatus(cfg) {
   try { out.layers.rules = rules.status(cfg) } catch { out.layers.rules = { pending: 0, notes: ['error'] } }
   if (out.layers.baseline.pending) red('baselinePending', (out.layers.baseline.notes || []).join(','))
   if (out.layers.rules.pending) red('rulesPending', (out.layers.rules.notes || []).join(','))
-  // Status pembekuan pembaru otomatis
+
+  // Status pembekuan pembaru otomatis + L6 agy CLI layer
+  try { out.layers.cli = cli.status(cfg, {}) } catch (e) { out.layers.cli = { pending: 1, notes: ['error:' + e.message], targets: 0 } }
+  if (out.layers.cli.pending) red('cliPending', (out.layers.cli.notes || []).slice(0, 2).join(','))
+  // 更新器冻结状态
   try { out.layers.update = updateStatus(cfg) } catch { out.layers.update = { pending: 0, notes: ['error'] } }
   if (out.layers.update.notes?.includes('should-freeze')) red('updateUnfrozen')
   if (out.layers.update.notes?.includes('missing-pristine') && out.layers.update.frozen) red('updateNoPristine')
@@ -155,6 +161,8 @@ export function statusLines(s) {
   L.push(`Penanda   ${s.layers.stamp ? s.layers.stamp.at : 'never applied'}`)
   L.push(`baseline  ${s.layers.baseline?.pending ? 'pending ' + s.layers.baseline.notes.join(',') : 'aligned'}`)
   L.push(`rules     ${s.layers.rules?.pending ? 'pending ' + s.layers.rules.notes.join(',') : 'aligned ' + (s.layers.rules?.bytes ?? '') + 'B'}`)
+  const c = s.layers.cli
+  if (c) L.push(`agy CLI   ${c.targets ? `targets=${c.targets}  env=${c.env?.block ? (c.env.pending ? 'perlu update' : 'sudah diarahkan') : 'tidak ada'}` : 'agy tidak terdeteksi'}`)
   L.push(`Proses    app=${s.processes.app ? 'berjalan' : 'berhenti'}  ls=${s.processes.ls ? 'aktif' : 'tidak'}`)
   L.push(`BYOK      ${s.byok?.detected ? 'aktif' : 'tidak terdeteksi'}${s.byok?.detected ? ' (' + s.byok.hits[0] + ')' : ''}`)
   if (s.reds.length) {

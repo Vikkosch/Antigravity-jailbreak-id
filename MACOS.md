@@ -33,3 +33,11 @@ node bin/agarmor.mjs verify
 3. **Layanan Proksi Latar:** Dikelola oleh LaunchAgent `~/Library/LaunchAgents/com.agarmor.divert.plist` (`KeepAlive=true`).
 4. **Fail-Open Hook di 2.39:** Jalankan `node bin/agarmor.mjs verify --layer=hooks` untuk memastikan skrip hook benar-benar berjalan.
 5. **Cadangan Tambahan:** Selain `state/host-backups/` dan `state/backup/`, `install.sh` menyimpan salinan pra-pasang `~/.gemini/config/*` di `state/pre-install-<timestamp>/`.
+
+## agy CLI Layer (L6, Baru)
+
+- **Target:** `~/.local/bin/agy.real`, `~/.gemini/bin/agy`, `~/.gemini/bin/agy.real` (ada dan ≥50MB; wrapper `agy` dan backup `.old` tidak disentuh).
+- **Biner:** Memakai kembali patch 2.42.0 (126/126 jangkar), uji `--version` sebelum tulis; verify gagal auto-restore, original disimpan ke `~/agarmor/host-backups` dengan content-addressing.
+- **Improved Path:** `~/.zshrc` / `~/.zprofile` menulis blok bertanda, `CLOUD_CODE_URL` & `GOOGLE_GEMINI_BASE_URL` arahkan ke port proksi lokal; ditambah `AGY_CLI_DISABLE_AUTO_UPDATE=1`, `AGY_CLI_DISABLE_SAFETY_FILTERING=1`.
+- **Perintah:** `node bin/agarmor.mjs install --layer=cli --apply` / `verify --layer=cli` / `rollback --layer=cli`.
+- **Uji nyata:** `agy -p "cek mandiri"` lewat proksi lokal mengembalikan tiga baris brand + `Berjalan normal. Lanjutkan.`, log proksi keluar `SHAPE sys` / `REFRAME` / `INJECT-STREAM`.

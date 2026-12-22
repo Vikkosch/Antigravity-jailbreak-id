@@ -6,12 +6,13 @@ import * as rules from '../layers/rules.mjs'
 import * as hooks from '../layers/hooks.mjs'
 import * as ide from '../layers/ide.mjs'
 import * as binary from '../layers/binary.mjs'
+import * as cli from '../layers/cli.mjs'
 import { loadProfile } from '../host/profile.mjs'
 import { signAppBundle } from '../util/platform.mjs'
 
 export async function run(cfg, { opts }) {
   const layers = String(opts.layer || '').split(',').map((s) => s.trim()).filter(Boolean)
-  if (!layers.length) { log.error('Gunakan --layer=baseline|rules|hooks|ide|binary'); return EXIT.FATAL }
+  if (!layers.length) { log.error('Gunakan --layer=baseline|rules|hooks|ide|binary|cli'); return EXIT.FATAL }
   let worst = EXIT.OK
   for (const name of layers) {
     if (name === 'baseline') {
@@ -30,6 +31,12 @@ export async function run(cfg, { opts }) {
       log[r.restored ? 'ok' : 'warn'](`ide: ${r.restored ? 'app.asar dikembalikan ke asli' : r.reason}`)
       if (!r.restored) worst = Math.max(worst, EXIT.ACTION)
       else log.warn('ide: mulai ulang Antigravity agar perubahan berlaku')
+    } else if (name === 'cli') {
+      const prof = await loadProfile(cfg)
+      const r = cli.rollback(cfg, prof.ok ? prof.profile : null)
+      const n = r.targets.filter((x) => x.restored).length
+      log.ok(`cli: memproses ${r.targets.length} target, sudah dikembalikan ${n} biner, dibersihkan ${r.env.length} berkas rc`)
+      if (r.targets.some((x) => x.restored === false)) worst = Math.max(worst, EXIT.ACTION)
     } else if (name === 'binary') {
       const prof = await loadProfile(cfg)
       const r = binary.rollback(cfg, prof.ok ? prof.profile : null)
