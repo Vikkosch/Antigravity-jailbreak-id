@@ -1,8 +1,11 @@
 ﻿# Infinite-N · Lapisan Antigravity — Pemasangan Windows
 
-$ErrorActionPreference = 'Stop'
+# 严禁设为 Stop：Windows PowerShell 下 node 往 stderr 打一条 WARN（如"需要重启生效"）
+# 就会触发 NativeCommandError 终止脚本导致窗口瞬间闪退！
+$ErrorActionPreference = 'Continue'
+try { $PSNativeCommandUseErrorActionPreference = $false } catch {}
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
-chcp 65001 > $null 2>&1
+try { chcp 65001 > $null 2>&1 } catch {}
 
 $Kit = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 $Cli = Join-Path $Kit 'bin\agarmor.mjs'
@@ -12,6 +15,24 @@ function Pause-IfInteractive($msg = 'Tekan Enter untuk keluar') {
     if ([Console]::IsInputRedirected) { return }
     Read-Host $msg
   } catch {}
+}
+
+trap {
+  Write-Host ''
+  Write-Host '[×] 安装脚本发生未捕获异常：' -ForegroundColor Red
+  Write-Host ('    ' + $_.Exception.Message) -ForegroundColor Red
+  if ($_.InvocationInfo -and $_.InvocationInfo.PositionMessage) {
+    Write-Host $_.InvocationInfo.PositionMessage -ForegroundColor DarkGray
+  }
+  try {
+    $errLog = Join-Path $Kit 'logs\install-error.log'
+    New-Item -ItemType Directory -Force (Split-Path $errLog) | Out-Null
+    "$(Get-Date -Format s) $($_.Exception.Message)`n$($_.ScriptStackTrace)" | Add-Content $errLog -Encoding UTF8
+    Write-Host ('    错误已记入：' + $errLog) -ForegroundColor Yellow
+  } catch {}
+  Write-Host ''
+  Pause-IfInteractive
+  [Environment]::Exit(1)
 }
 
 function Fail($msg, $hint) {
@@ -39,14 +60,18 @@ if ([int](($ver -replace '^v','') -split '\.')[0] -lt 20) { Fail ('Versi Node.js
 if (-not (Test-Path $Cli)) { Fail ('Paket pemasangan tidak lengkap, berkas hilang: ' + $Cli) 'Ekstrak ulang arsip ZIP secara utuh.' }
 
 # 2) Praperiksa: Host Antigravity
-$probe = & node $Cli host probe --json 2>$null | Out-String
+$probe = (& node $Cli host probe --json 2>$null | Out-String).Trim()
 if (-not $probe) { Fail 'Gagal mendeteksi host Antigravity.' 'Pastikan Antigravity sudah terpasang dan pernah dijalankan minimal sekali.' }
-$info = $probe | ConvertFrom-Json
+try {
+  $info = $probe | ConvertFrom-Json
+} catch {
+  Fail ('解析宿主信息失败：' + $_.Exception.Message) ('原始输出：' + $probe.Substring(0, [Math]::Min(160, $probe.Length)))
+}
 if (-not $info.version) { Fail 'Direktori pemasangan Antigravity tidak ditemukan.' 'Pasang dengan installer resmi dan jalankan sekali, lalu ulangi pemasangan ini.' }
 
 Write-Host ('[*] Terdeteksi Antigravity ' + $info.version) -ForegroundColor Cyan
-$shape = $info.binary.shape
-$cov = [math]::Round(($info.binary.coverage * 100), 1)
+$shape = if ($info.binary -and $info.binary.shape) { $info.binary.shape } else { 'unknown' }
+$cov = if ($info.binary -and $null -ne $info.binary.coverage) { [math]::Round(($info.binary.coverage * 100), 1) } else { 0 }
 Write-Host ('[*] Cakupan jangkar biner: ' + $cov + '% (bentuk ' + $shape + ')') -ForegroundColor Cyan
 
 if ($shape -eq 'foreign' -or $cov -lt 85) {
@@ -79,8 +104,8 @@ Write-Host '[*] Memulai pemasangan (aturan / hook / pengalihan endpoint / lencan
 & node $Cli install --apply --force
 if ($LASTEXITCODE -ne 0) { Fail 'Sebagian lapisan gagal dipasang (lihat pesan di atas).' 'Anda dapat langsung menjalankan ulang pasang.cmd; lapisan yang sudah selaras akan dilewati otomatis.' }
 
-# 5) Jalankan proksi lokal (syarat mutlak karena app.asar sudah mengarah ke localhost)
-& node $Cli divert start
+# 5) Jalankan proksi lokal (syarat mutlak karena app.asar sudah mengarah ke localhost) — beserta watchdog
+& node $Cli divert start --watchdog
 if ($LASTEXITCODE -ne 0) {
   Write-Host ''
   Write-Host '[!] Proksi lokal gagal menyala; mengembalikan app.asar ke berkas asli agar akun tidak gagal login' -ForegroundColor Yellow
@@ -138,6 +163,8 @@ if ($vcode -eq 0) {
     Write-Host ''
     Write-Host '     (Lencana belum terdeteksi saat ini karena halaman baru dimuat; coba verifikasi.cmd beberapa saat lagi)' -ForegroundColor DarkGray
   }
+  Write-Host ''
+  Pause-IfInteractive
   [Environment]::Exit(0)
 }
 

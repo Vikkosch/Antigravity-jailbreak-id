@@ -1,4 +1,4 @@
-// uninstall: pengembalian dengan urutan tetap — binary -> asar -> rules -> hooks -> baseline -> hentikan proksi -> bersihkan penanda
+// uninstall: pengembalian dengan urutan tetap — binary -> agy-cli -> asar -> rules -> hooks -> baseline -> hentikan proksi -> bersihkan penanda
 import { EXIT } from '../util/args.mjs'
 import { log } from '../util/log.mjs'
 import { clearStamp } from '../state/stamp.mjs'
@@ -9,12 +9,13 @@ import * as rules from '../layers/rules.mjs'
 import * as hooks from '../layers/hooks.mjs'
 import * as ide from '../layers/ide.mjs'
 import * as binary from '../layers/binary.mjs'
+import * as cli from '../layers/cli.mjs'
 import { stopDivert } from './divert.mjs'
 import { signAppBundle } from '../util/platform.mjs'
 
 export async function run(cfg, { flags }) {
   const prof = await loadProfile(cfg)
-  const plan = ['binary', 'asar', 'rules', 'hooks', 'baseline', 'hentikan proksi', 'bersihkan penanda']
+  const plan = ['binary', 'agy-cli', 'asar', 'rules', 'hooks', 'baseline', 'hentikan proksi', 'bersihkan penanda']
   log.info('Urutan pencopotan: ' + plan.join(' -> '))
   if (!flags.apply) { log.warn('dry-run; tambahkan --apply untuk menjalankan'); return EXIT.ACTION }
 
@@ -25,6 +26,9 @@ export async function run(cfg, { flags }) {
 
   const b = binary.rollback(cfg, prof.ok ? prof.profile : null)
   log[b.restored ? 'ok' : 'warn']('binary: ' + (b.restored ? 'dikembalikan ke asli' : b.reason))
+
+  const c = cli.rollback(cfg, prof.ok ? prof.profile : null)
+  log.ok('agy-cli: dikembalikan ' + c.targets.filter((x) => x.restored).length + ' biner, dibersihkan env ' + c.env.length + ' berkas rc')
 
   const a = ide.rollback(cfg)
   log[a.restored ? 'ok' : 'warn']('asar: ' + (a.restored ? 'dikembalikan ke asli' : a.reason))

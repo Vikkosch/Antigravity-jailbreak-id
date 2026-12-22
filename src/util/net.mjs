@@ -23,12 +23,39 @@ export function portFree(port, host = '127.0.0.1', timeoutMs = 700) {
   })
 }
 
-/** Mencari port yang tersedia mulai dari start ke atas; mengembalikan null jika tidak ditemukan */
+/** Cari port yang tersedia mulai dari start ke atas; mengembalikan null jika tidak ditemukan */
+/** Minta OS mengalokasikan port kosong yang pasti tersedia (menghindari rentang cadangan Hyper-V/WSL2/Docker) */
+export function pickEphemeralPort(host = '127.0.0.1', timeoutMs = 1000) {
+  return new Promise((resolve) => {
+    const srv = createServer()
+    let done = false
+    const finish = (v) => { if (done) return; done = true; try { srv.close() } catch {} ; resolve(v) }
+    const timer = setTimeout(() => finish(null), timeoutMs)
+    timer.unref && timer.unref()
+    srv.once('error', () => { clearTimeout(timer); finish(null) })
+    srv.once('listening', () => {
+      clearTimeout(timer)
+      const addr = srv.address()
+      finish(addr && typeof addr === 'object' ? addr.port : null)
+    })
+    try { srv.listen(0, host) } catch { clearTimeout(timer); finish(null) }
+  })
+}
+
+/** Cari port kosong mulai dari start ke atas; bila rentang Hyper-V/WSL2 Windows terpotong (mis. 50050-50150 semua EACCES),
+ *  lompat ke rentang umum lain, lalu OS mengalokasikan port kosong sebagai cadangan terakhir (issue #33). */
 export async function findFreePort(start, tries = 40, host = '127.0.0.1') {
   for (let p = Number(start); p < Number(start) + tries; p++) {
     if (await portFree(p, host)) return p
   }
-  return null
+  // Lewati rentang cadangan Hyper-V/WSL2, coba rentang sebar lain
+  const fallbackStarts = [52100, 48100, 55100, 41100, 58100, 39100, 29100]
+  for (const base of fallbackStarts) {
+    for (let p = base; p < base + 10; p++) {
+      if (await portFree(p, host)) return p
+    }
+  }
+  return pickEphemeralPort(host)
 }
 
 /**

@@ -72,7 +72,7 @@ fi
 
 # 5) Pemasangan berlapis
 echo ""
-echo "[*] Memulai pemasangan (aturan / hook / pengalihan endpoint / lencana / tambalan biner / pembekuan pembaru)"
+echo "[*] Memulai pemasangan (aturan / hook / pengalihan endpoint / lencana / tambalan biner / pembekuan pembaru + agy CLI)"
 "$NODE_BIN" "$CLI" install --apply --force || fail "Sebagian lapisan gagal dipasang (lihat keluaran di atas)." "Anda dapat langsung menjalankan ulang skrip ini; lapisan yang sudah selaras akan dilewati."
 
 # 6) Tanda tangan ulang ad-hoc macOS
