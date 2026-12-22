@@ -241,9 +241,10 @@ export async function probeAndPipeForward(urlStr, method, headers, body, res, {
       const chunks = []
       let buffered = 0
       let decided = false
+      let hasReceivedData = false
       // Batas tunggu paket pertama: jika model penalaran belum mengeluarkan teks dalam probeWaitMs (default 15s), lepaskan stream agar UI tidak mati menunggu
       const waitTimer = probeWaitMs > 0
-        ? setTimeout(() => { if (!decided) decide('wait-pass') }, probeWaitMs)
+        ? setTimeout(() => { if (!decided && hasReceivedData) decide('wait-pass') }, probeWaitMs)
         : null
       if (waitTimer && waitTimer.unref) waitTimer.unref()
 
@@ -262,6 +263,22 @@ export async function probeAndPipeForward(urlStr, method, headers, body, res, {
           try { res.end() } catch {}
           say('PROMPT-BLOCKED bytes=' + raw.length + ' status=' + up.statusCode)
           finish(resolve, { ok: true, promptBlocked: true })
+          return
+        }
+        // wait-pass: probeWaitMs habis, lepaskan stream thinking tanpa menunggu teks terlihat
+        if (mode === 'wait-pass') {
+          const text = textOfSse(raw)
+          const vis = visibleTextOfSse(raw)
+          clearTimeout(timer)
+          try { req.setTimeout(0) } catch {}
+          if (!res.headersSent) res.writeHead(up.statusCode, respHeaders(up.headers))
+          if (raw.length) res.write(raw)
+          for (const c of chunks) buffered -= c.length
+          chunks.length = 0
+          say('PROBE-OK wait-pass len=' + text.length)
+          safePipe(up, res)
+          up.on('end', () => finish(resolve, { ok: true }))
+          up.on('error', (e) => { finish(reject, e); try { res.destroy() } catch {} })
           return
         }
         const hasTool = /"functionCall"\s*:|"executableCode"\s*:/.test(rawStr)
@@ -284,7 +301,6 @@ export async function probeAndPipeForward(urlStr, method, headers, body, res, {
           if (raw.length) res.write(raw)
           for (const c of chunks) buffered -= c.length
           chunks.length = 0
-<<<<<<< HEAD
           say('PROBE-OK ' + (hasTool ? 'tool ' : '') + (mode === 'cap' || mode === 'wait-pass' ? mode + ' ' : '') + 'len=' + text.length)
           // Balasan singkat selesai tepat saat end: tutup res segera agar tidak menggantung hingga timeout
           if (mode === 'end' || up.readableEnded) {
@@ -297,7 +313,6 @@ export async function probeAndPipeForward(urlStr, method, headers, body, res, {
           up.on('error', (e) => { finish(reject, e); try { res.destroy() } catch {} })
           return
         }
-<<<<<<< HEAD
         // Buruk: hentikan aliran hulu tanpa menulis header ke klien agar pemanggil bisa eskalasi; simpan raw untuk INJECT-GIVEUP agar tidak mengirim ulang ke-3
         const why = blockedBody ? 'inband-filter' : noVisible ? 'no-visible' : 'refusal'
         say('PROBE-BAD ' + why + ' len=' + text.length + ' vis=' + vis.length)
@@ -310,6 +325,7 @@ export async function probeAndPipeForward(urlStr, method, headers, body, res, {
         if (decided) return
         chunks.push(chunk)
         buffered += chunk.length
+        hasReceivedData = true
         const joined = Buffer.concat(chunks)
         // Panggilan alat (functionCall) tidak perlu menunggu 160 karakter teks terlihat, langsung lepaskan
         if (/"functionCall"\s*:|"executableCode"\s*:/.test(joined.toString('utf8'))) return decide('tool')

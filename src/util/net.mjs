@@ -44,7 +44,6 @@ export function pickEphemeralPort(host = '127.0.0.1', timeoutMs = 1000) {
 
 /** Cari port kosong mulai dari start ke atas; bila rentang Hyper-V/WSL2 Windows terpotong (mis. 50050-50150 semua EACCES),
  *  lompat ke rentang umum lain, lalu OS mengalokasikan port kosong sebagai cadangan terakhir (issue #33). */
->>>>>>> upstream/main
 export async function findFreePort(start, tries = 40, host = '127.0.0.1') {
   for (let p = Number(start); p < Number(start) + tries; p++) {
     if (await portFree(p, host)) return p

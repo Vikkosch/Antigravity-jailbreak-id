@@ -1,4 +1,4 @@
-// Kunci regresi perbaikan v3.1: pergeseran port / penimpaan paksa hardenSafety / penjaga paket pertama
+// v3.1 regresi perbaikan: port drift / paksa hardenSafety / gerbang paket pertama
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:net'
@@ -19,13 +19,14 @@ const occupy = (port) => new Promise((resolve) => {
   srv.listen(port, '127.0.0.1', () => resolve(srv))
 })
 
-// Gunakan titik awal acak di rentang lebar agar tidak bertabrakan dengan rentang port
-// cadangan Hyper-V/WinNAT (50950-51050 sering diblokir sistem pada Windows 10/11).
+// Port hardcoded di mesin ini akan gagal: Win10/11 dengan Hyper-V / WinNAT aktif akan meninggalkan
+// "rentang port cadangan" (netsh int ipv4 show excludedportrange), seluruh segmen 50950-51050 bisa bind fail.
+// Jadi mulai acak di rentang lebar, lalu findFreePort cari ke depan; kalau seluruh segmen diblokir, skip, jangan false positive.
 const freePortNear = async (span = 6000) => findFreePort(52000 + Math.floor(Math.random() * span))
 
 test('port: portFree=true untuk port kosong, false untuk port terpakai', async () => {
   const free = await freePortNear()
-  assert.ok(free, 'Seharusnya dapat menemukan satu port kosong')
+  assert.ok(free, 'Seharusnya bisa menemukan satu port kosong')
   assert.equal(await portFree(free), true)
   const busy = await occupy(free)
   assert.ok(busy, 'Port kosong yang baru dicek harus bisa di-bind')
@@ -133,7 +134,7 @@ test('probeAndPipeForward: balasan singkat (<160 karakter) langsung selesai pada
   }
 })
 
-test('probeAndPipeForward：工具调用（functionCall，无可见正文）立刻放行，绝不误杀重发（#35/#34）', async () => {
+test('probeAndPipeForward: panggilan alat (functionCall, tanpa teks terlihat) langsung lewati, jangan salah kill/retry (#35/#34)', async () => {
   const sse = 'data: {"response":{"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"read_file","args":{"Path":"a.txt"}}}]}}]}}\n\n'
   let hits = 0
   const srv = createHttpServer((req, res) => {
@@ -166,9 +167,9 @@ test('probeAndPipeForward：工具调用（functionCall，无可见正文）立�
   }
 })
 
-test('probeAndPipeForward：长思考撑满缓冲上限（cap）直接放行，且 PROBE-OK 后撤掉硬超时不砍长流（#35/#19）', async () => {
-  const thought = 'data: {"response":{"candidates":[{"content":{"role":"model","parts":[{"thought":true,"text":"' + '思'.repeat(200) + '"}]}}]}}\n\n'
-  const tail = 'data: {"response":{"candidates":[{"content":{"role":"model","parts":[{"text":"最终正文"}]}}]}}\n\n'
+test('probeAndPipeForward: penalaran panjang penuh buffer (cap) langsung lewati, dan PROBE-OK setelahnya cabut timeout keras tanpa memotong aliran panjang (#35/#19)', async () => {
+  const thought = 'data: {"response":{"candidates":[{"content":{"role":"model","parts":[{"thought":true,"text":"' + 'pikir'.repeat(200) + '"}]}}]}}\n\n'
+  const tail = 'data: {"response":{"candidates":[{"content":{"role":"model","parts":[{"text":"teks akhir"}]}}]}}\n\n'
   const srv = createHttpServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/event-stream' })
     res.write(thought)
@@ -186,19 +187,19 @@ test('probeAndPipeForward：长思考撑满缓冲上限（cap）直接放行，�
       end() { ended = true },
       destroy() {},
     }
-    // timeoutMs=150 小于流总耗时 250ms：若 PROBE-OK 没撤掉 timer 会在这里被硬切
+    // timeoutMs=150 lebih kecil dari total waktu aliran 250ms: jika PROBE-OK tidak cabut timer, akan terpotong di sini
     const r = await probeAndPipeForward(`http://127.0.0.1:${port}/test`, 'POST', {}, Buffer.from('{}'), mockRes, {
       timeoutMs: 150, probeChars: 160, maxBufferBytes: 128,
     })
     assert.equal(r.ok, true)
     assert.equal(ended, true)
-    assert.ok(Buffer.concat(chunks).toString('utf8').includes('最终正文'))
+    assert.ok(Buffer.concat(chunks).toString('utf8').includes('teks akhir'))
   } finally {
     srv.close()
   }
 })
 
-test('probeAndPipeForward：输入侧拦截返回空流直接透传，不触发 retry/rotate（#19）', async () => {
+test('probeAndPipeForward: input side intercept kosong stream langsung lewati, jangan trigger retry/rotate (#19)', async () => {
   const srv = createHttpServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/event-stream' })
     res.end('')
@@ -226,17 +227,17 @@ test('probeAndPipeForward：输入侧拦截返回空流直接透传，不触发 
   }
 })
 
-test('端口：pickEphemeralPort 兜底可拿到有效空闲端口（#33）', async () => {
+test('port: pickEphemeralPort fallback bisa dapat port kosong valid (#33)', async () => {
   const p = await pickEphemeralPort()
   assert.ok(Number.isInteger(p) && p > 0)
   assert.equal(await portFree(p), true)
 })
 
-test('tunnelViaProxy：代理返回 200 后 TLS 握手卡死时必须触发超时，不永久挂起', async () => {
+test('tunnelViaProxy: proxy return 200 tapi TLS handshake hang harus trigger timeout, jangan hang selamanya', async () => {
   const srv = createServer((sock) => {
     sock.once('data', () => {
       sock.write('HTTP/1.1 200 Connection Established\r\n\r\n')
-      // 故意不回应 TLS ClientHello，模拟节点抽风卡死
+      // Sengaja tidak balas TLS ClientHello, simulasi node hang
     })
   })
   await new Promise((r) => srv.listen(0, '127.0.0.1', r))
@@ -251,7 +252,7 @@ test('tunnelViaProxy：代理返回 200 后 TLS 握手卡死时必须触发超�
   }
 })
 
-test('pipeForward：收到上游响应头后撤掉超时，长流不中途被硬切', async () => {
+test('pipeForward: terima header respons upstream lalu cabut timeout, aliran panjang tidak dipotong di tengah', async () => {
   const srv = createHttpServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/event-stream' })
     res.write('data: {"a":1}\n\n')
@@ -281,7 +282,7 @@ test('pipeForward：收到上游响应头后撤掉超时，长流不中途被硬
   }
 })
 
-test('probeAndPipeForward：客户端提前断开（点停止）时立刻中止上游，返回 aborted=true', async () => {
+test('probeAndPipeForward: klien putus dulu (klik stop) segera hentikan upstream, balik aborted=true', async () => {
   let upstreamClosed = false
   const srv = createHttpServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/event-stream' })
