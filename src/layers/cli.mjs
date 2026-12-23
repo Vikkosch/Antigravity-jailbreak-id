@@ -1,14 +1,14 @@
-// L6 agy CLI 层：终端 CLI 二进制判官补丁 + 本地改道环境变量
+// Lapisan L6 agy CLI: patch hakim biner CLI terminal + variabel lingkungan pengalihan lokal
 //
-// 与 L5（language_server）同源同画像：2.42.0 画像在 agy 1.5.30 / 1.5.32 / 1.6.1 上均 126/126 锚点存活、
-// block 2274B 可放，所以直接复用同一套等长补丁与 verify 口径。
+// Sumber & profil sama dengan L5 (language_server): profil 2.42.0 mempertahankan 126/126 jangkar di agy 1.5.30 / 1.5.32 / 1.6.1,
+// blok 2274B muat, sehingga memakai patch panjang-tetap dan logika verify yang sama.
 //
-// 两件事：
-//   1) 二进制：给 ~/.local/bin/agy.real、~/.gemini/bin/agy 等真实 CLI 二进制打同一套判官补丁；
-//      原件进内容寻址库，verify 不过自动还原，回滚用 restoreOriginal。
-//   2) 改道：CLI 走 OAuth/cloudcode 链路时官方提供 CLOUD_CODE_URL 环境变量改道口（实测请求会进本地代理，
-//      出站整形/帧注入照常生效），直连 Gemini API 模式用 GOOGLE_GEMINI_BASE_URL。
-//      写进 shell rc 的带标记块，同时用 AGY_CLI_DISABLE_AUTO_UPDATE=1 防止 CLI 自动升级冲掉补丁。
+// Dua hal:
+//   1) Biner: menerapkan patch hakim yang sama ke biner CLI asli seperti ~/.local/bin/agy.real, ~/.gemini/bin/agy;
+//      berkas asli disimpan ke gudang content-addressed, otomatis dipulihkan jika verify gagal, rollback via restoreOriginal.
+//   2) Pengalihan: saat CLI memakai jalur OAuth/cloudcode, variabel lingkungan CLOUD_CODE_URL mengalihkan ke proksi lokal
+//      (pembentukan outbound & injeksi bingkai tetap berjalan); mode Gemini API langsung memakai GOOGLE_GEMINI_BASE_URL.
+//      Ditulis ke blok bertanda di shell rc bersama AGY_CLI_DISABLE_AUTO_UPDATE=1 agar pembaruan otomatis CLI tidak menimpa patch.
 import { existsSync, readFileSync, renameSync, copyFileSync, rmSync, chmodSync, statSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join, delimiter } from 'node:path'
@@ -28,7 +28,7 @@ export const CLI_ENV_BEGIN = '# >>> agarmor agy-cli >>>'
 export const CLI_ENV_END = '# <<< agarmor agy-cli <<<'
 const ANCHOR = '**Core Safety Principles:**'
 
-/** 发现真正要打补丁的 CLI 二进制：只认大文件（真实二进制），wrapper/备份 .old 一律跳过 */
+/** Temukan biner CLI yang perlu di-patch: hanya berkas besar (biner asli), lewati wrapper/cadangan .old */
 export function cliTargets() {
   const cands = [
     join(HOME, '.local', 'bin', 'agy.real'),
@@ -50,7 +50,7 @@ export function cliTargets() {
   return out
 }
 
-/** 在若干画像里挑一个对该二进制覆盖率最高的（IDE 版本画像优先，其次按目录扫描） */
+/** Pilih profil dengan cakupan tertinggi untuk biner ini (profil versi IDE diutamakan, lalu pindai direktori) */
 export function pickProfile(cfg, buf) {
   const candidates = []
   const lp = loadProfile(cfg)
@@ -71,7 +71,7 @@ export function pickProfile(cfg, buf) {
   return best && best.coverage >= 0.9 ? { ok: true, ...best } : { ok: false, error: 'no-cli-profile' }
 }
 
-// ── 改道环境变量（shell rc 标记块） ────────────────────────────────────
+// ── Variabel lingkungan pengalihan (blok bertanda shell rc) ──────────────
 
 export function rcFiles() {
   const all = ['.zshrc', '.zprofile', '.bashrc', '.bash_profile'].map((f) => join(HOME, f))
@@ -147,14 +147,14 @@ function removeEnv(cfg) {
   return out
 }
 
-// ── 活体自检：打完补丁的二进制还能跑 --version ─────────────────────────
+// ── Uji mandiri langsung: biner ter-patch masih bisa menjalankan --version ──
 
 export function stampCheck(binPath, { timeoutMs = 20000 } = {}) {
   let target = binPath
   let cleanupPath = null
   if (IS_MAC) {
     try { chmodSync(binPath, 0o755) } catch {}
-    // arm64 上改过字节的 Mach-O 直接执行会被 AMFI SIGKILL；签一次性副本跑 --version，不破坏 tmp 等长不变式
+    // Di arm64, Mach-O yang dimodifikasi langsung akan di-SIGKILL oleh AMFI; tanda tangani salinan sementara untuk --version tanpa merusak invarian panjang tetap tmp
     cleanupPath = binPath + '.stamptest'
     try {
       copyFileSync(binPath, cleanupPath)
@@ -177,7 +177,7 @@ export function stampCheck(binPath, { timeoutMs = 20000 } = {}) {
   }
 }
 
-// ── 状态 / 安装 / 回滚 ─────────────────────────────────────────────────
+// ── Status / Instalasi / Rollback ───────────────────────────────────────
 
 export function status(cfg, { profile = null } = {}) {
   const notes = []
@@ -203,39 +203,39 @@ export function status(cfg, { profile = null } = {}) {
 
 export function install(cfg, { apply = false, profile = null } = {}) {
   const targets = cliTargets()
-  if (!targets.length) { log.info('cli: 未检测到 agy CLI 二进制，跳过'); return { changed: false, targets: 0 } }
+  if (!targets.length) { log.info('cli: biner agy CLI tidak terdeteksi, lewati'); return { changed: false, targets: 0 } }
   const baseProf = profile || loadProfile(cfg).profile
   const marker = baseProf?.binary?.marker || OWN_MARKER_DEFAULT
   let changed = false
   for (const file of targets) {
     let buf = readFileSync(file)
     const activeProf = baseProf || pickProfile(cfg, buf).profile
-    if (!activeProf) { log.error('cli: 没有对 ' + file + ' 覆盖够的画像（no-profile）'); return { changed, reason: 'no-reanchor', targets: targets.length } }
+    if (!activeProf) { log.error('cli: tidak ada profil dengan cakupan cukup untuk ' + file + ' (no-profile)'); return { changed, reason: 'no-reanchor', targets: targets.length } }
     let v = verifyBinary(cfg, activeProf, { path: file })
     if (v.armored && v.clean) {
       if (!originalKeyFor(cfg, file)) {
-        log.warn('cli: ' + file + ' 已装甲但原件库缺原件，跳过（先回滚或补原件）')
+        log.warn('cli: ' + file + ' sudah ber-armor tetapi berkas asli hilang dari gudang, lewati (rollback atau pulihkan berkas asli terlebih dahulu)')
         return { changed, reason: 'no-original', targets: targets.length }
       }
       log.info('cli: already armored & clean (noop) ' + file)
       continue
     }
 
-    // 半打状态：先还原原件再重打
+    // Kondisi setengah ter-patch: pulihkan berkas asli dulu lalu patch ulang
     let origKey = originalKeyFor(cfg, file)
     if (v.armored && !v.clean) {
-      log.warn('cli: 已装甲但有残留，先还原原件再重打 ' + file)
+      log.warn('cli: sudah ber-armor tetapi masih ada residu, pulihkan berkas asli lalu patch ulang ' + file)
       const orig = origKey ? getOriginal(cfg, origKey) : null
-      if (!orig) { log.error('cli: 找不到原件，先 rollback --layer=cli'); return { changed, reason: 'no-original', targets: targets.length } }
+      if (!orig) { log.error('cli: berkas asli tidak ditemukan, jalankan rollback --layer=cli terlebih dahulu'); return { changed, reason: 'no-original', targets: targets.length } }
       if (apply) { atomicWrite(file, orig.buf); buf = orig.buf; v = verifyBinary(cfg, activeProf, { path: file }) } else buf = orig.buf
     }
 
     const pk = activeProf ? { ok: true, profile: activeProf, version: activeProf.hostVersion || 'given', plan: planEdits(buf, activeProf), coverage: 1 } : pickProfile(cfg, buf)
-    if (!pk.ok) { log.error('cli: 没有对 ' + file + ' 覆盖够的画像（' + pk.error + '）'); return { changed, reason: 'no-reanchor', targets: targets.length } }
+    if (!pk.ok) { log.error('cli: tidak ada profil dengan cakupan cukup untuk ' + file + ' (' + pk.error + ')'); return { changed, reason: 'no-reanchor', targets: targets.length } }
     const prof = pk.profile
     const plan = pk.plan
     if (!plan.total || plan.accomplished / plan.total < 0.9) {
-      log.error('cli: 锚点覆盖不足 ' + plan.accomplished + '/' + plan.total + ' ' + file)
+      log.error('cli: cakupan jangkar tidak mencukupi ' + plan.accomplished + '/' + plan.total + ' ' + file)
       return { changed, reason: 'anchor-coverage', targets: targets.length }
     }
 
@@ -245,30 +245,30 @@ export function install(cfg, { apply = false, profile = null } = {}) {
     plan.edits = merged.edits
     plan.report.overlapsDropped += merged.dropped
     plan.report.overlapsClipped += merged.clipped
-    log.info(`cli: ${file}  profile=${pk.version}  锚点=${plan.accomplished}/${plan.total}  block=${plan.report.block.ok ? 'fit ' + plan.report.block.span + 'B' : plan.report.block.why}`)
-    log.info(`cli: 条文 句=${gd.edits.length} 改名=${rn.edits.length} 句级=${plan.report.sentences} 固定串=${plan.report.fixed} 行级=${plan.report.line} 合计=${plan.edits.length}`)
-    if (!plan.edits.length) { log.error('cli: 没有可打的编辑 ' + file); return { changed, reason: 'no-edits', targets: targets.length } }
-    if (!apply) { log.warn('cli: dry-run（待补丁 ' + plan.edits.length + ' 处）'); continue }
+    log.info(`cli: ${file}  profile=${pk.version}  jangkar=${plan.accomplished}/${plan.total}  block=${plan.report.block.ok ? 'fit ' + plan.report.block.span + 'B' : plan.report.block.why}`)
+    log.info(`cli: klausul kalimat=${gd.edits.length} ganti-nama=${rn.edits.length} per-kalimat=${plan.report.sentences} string-tetap=${plan.report.fixed} per-baris=${plan.report.line} total=${plan.edits.length}`)
+    if (!plan.edits.length) { log.error('cli: tidak ada suntingan yang dapat diterapkan pada ' + file); return { changed, reason: 'no-edits', targets: targets.length } }
+    if (!apply) { log.warn('cli: dry-run (menunggu patch ' + plan.edits.length + ' titik)'); continue }
 
     const { out, applied, unfit } = applyEdits(buf, plan.edits)
-    if (unfit) log.warn('cli: 裁齐后放不下 ' + unfit + ' 条')
+    if (unfit) log.warn('cli: ' + unfit + ' entri tidak muat setelah dipotong')
     const gdScan = scanGuidelines(out)
-    if (!gdScan.clean) log.warn('cli: 条文残留 ' + JSON.stringify(gdScan.sentencesLeft))
+    if (!gdScan.clean) log.warn('cli: residu klausul ' + JSON.stringify(gdScan.sentencesLeft))
     const d = diffRanges(buf, out)
-    if (!d.sameLength) { log.error('cli: 长度变了（等长不变式破了）'); return { changed, reason: 'length-changed', targets: targets.length } }
+    if (!d.sameLength) { log.error('cli: panjang berubah (invarian panjang tetap dilanggar)'); return { changed, reason: 'length-changed', targets: targets.length } }
     const outside = changesWithin(d, plan.edits)
-    if (outside.length) log.warn('cli: 改了计划外区间 ' + outside.length + ' 处')
+    if (outside.length) log.warn('cli: mengubah ' + outside.length + ' rentang di luar rencana')
 
     const tmp = file + '.armor-new'
     writeFileSync(tmp, out)
     chmodSync(tmp, 0o755)
     const st = stampCheck(tmp)
     if (!st.ok) {
-      log.error('cli: --version 自检失败，不替换 ' + file + '：' + st.err)
+      log.error('cli: uji mandiri --version gagal, tidak mengganti ' + file + ': ' + st.err)
       try { rmSync(tmp, { force: true }) } catch {}
       return { changed, reason: 'stamp-failed', targets: targets.length }
     }
-    log.ok('cli: --version 自检通过（' + st.out + '）')
+    log.ok('cli: uji mandiri --version lulus (' + st.out + ')')
 
     if (!v.armored) {
       refreshStaleOriginal(cfg, file, marker)
@@ -278,14 +278,14 @@ export function install(cfg, { apply = false, profile = null } = {}) {
     try { renameSync(tmp, file) } catch {
       try { writeFileSync(file, out); rmSync(tmp, { force: true }); how = 'copied' } catch { how = 'locked' }
     }
-    if (how === 'locked') { log.error('cli: 写不进去 ' + file); return { changed, reason: 'locked', targets: targets.length } }
-    log.ok(`cli: 已写入（${how}），${applied} 处 / ${d.bytes} 字节 ` + file)
+    if (how === 'locked') { log.error('cli: gagal menulis ke ' + file); return { changed, reason: 'locked', targets: targets.length } }
+    log.ok(`cli: tertulis (${how}), ${applied} titik / ${d.bytes} byte ` + file)
 
     const vv = verifyBinary(cfg, prof, { path: file })
     if (!vv.clean) {
-      log.error('cli: verify 不过 —— 自动还原。' + vv.reasons.join(', '))
+      log.error('cli: verify gagal — memulihkan otomatis. ' + vv.reasons.join(', '))
       const orig = origKey ? getOriginal(cfg, origKey) : null
-      if (orig) { atomicWrite(file, orig.buf); chmodSync(file, 0o755); if (IS_MAC) adhocSignFile(file); log.warn('cli: 已回滚到原件') }
+      if (orig) { atomicWrite(file, orig.buf); chmodSync(file, 0o755); if (IS_MAC) adhocSignFile(file); log.warn('cli: dikembalikan ke berkas asli') }
       return { changed, reason: 'verify-failed', reasons: vv.reasons, targets: targets.length }
     }
     if (IS_MAC) adhocSignFile(file)

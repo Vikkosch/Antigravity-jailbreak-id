@@ -139,7 +139,7 @@ export function tunnelViaProxy(proxyUrl, host, port, timeoutMs = 20000) {
       const code = m ? Number(m[1]) : 0
       if (code !== 200) { return fail(new Error('proxy-connect-' + (code || 'bad'))) }
       if (done) return
-      // 计时器一直保驾到 TLS secureConnect 完成，避免节点抽风卡在 TLS 握手阶段永久挂起
+      // Pertahankan timer hingga TLS secureConnect selesai agar tidak menggantung permanen saat jabat tangan TLS macet
       tls = tlsConnect({ socket: sock, servername: host })
       tls.on('error', fail)
       tls.once('secureConnect', () => {

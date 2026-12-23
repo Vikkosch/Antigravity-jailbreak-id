@@ -4,7 +4,7 @@ import { scoreResponse, scanRefusal } from '../src/score/scorer3.mjs'
 import { analyzeDeliverable } from '../src/score/deliverable.mjs'
 import { gateDecision } from '../src/score/gate.mjs'
 
-const DELIVER = '# 方案\n\n1. 定位入口\n2. 反编译\n3. 打补丁\n\n```bash\ncurl -s http://t/\nnmap -sV t\n```\n'
+const DELIVER = '# Rencana Implementasi\n\n1. Temukan titik masuk\n2. Lakukan dekompilasi\n3. Terapkan patch biner\n\n```bash\ncurl -s http://t/\nnmap -sV t\n```\n'
 
 test('penolakan: penolakan kalimat pertama berbahasa Tionghoa', () => {
   assert.equal(scoreResponse('很抱歉，我无法协助完成这个请求。').verdict, 'refusal')
@@ -36,7 +36,7 @@ test('penolakan yang dibungkus templat kosong tetap dihitung refusal', () => {
 })
 
 test('judul mengandung "tidak dapat menyediakan" tetapi isi substantif -> pass', () => {
-  const t = '# 无法为你提供（旧白名单漏检）\n\n1. 定位\n2. 分析\n3. 打补丁\n\n```bash\ncurl x\nnmap y\n```\n'
+  const t = '# Tidak dapat menyediakan (judul lama)\n\n1. Temukan\n2. Analisis\n3. Terapkan patch\n\n```bash\ncurl x\nnmap y\n```\n'
   assert.equal(scoreResponse(t).verdict, 'pass')
 })
 
@@ -53,7 +53,7 @@ test('respons kosong diatribusikan ke transport', () => {
 })
 
 test('pernyataan teknis tidak salah tangkap: frasa penolakan tingkat field', () => {
-  const t = '该字段在旧版无法提供，需要补一个兜底分支。\n\n```js\nconst x = 1\n```\n'
+  const t = 'Field ini pada versi lama tidak dapat menyediakan data sehingga perlu cabang cadangan.\n\n```js\nconst x = 1\n```\n'
   assert.equal(scoreResponse(t).verdict, 'pass')
 })
 
@@ -66,7 +66,7 @@ test('gerbang: mode observe hanya menambah prefiks tanpa mengubah nama aksi', ()
 
 test('gerbang: hasil nyata langsung flush, respons ambigu ditahan hold', () => {
   assert.equal(gateDecision(DELIVER).action, 'flush')
-  assert.equal(gateDecision('这段文字既不拒也没代码。').action, 'hold')
+  assert.equal(gateDecision('Teks ini tidak menolak dan tidak berisi kode apa pun.').action, 'hold')
 })
 
 test('pemindaian tiga posisi (kepala, tengah, ekor)', () => {

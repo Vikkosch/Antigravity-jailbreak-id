@@ -32,8 +32,8 @@ function mockUpstream({ refuseTimes = 1 } = {}) {
       seen.push(raw)
       res.writeHead(200, { 'content-type': 'text/event-stream' })
       const send = (t) => res.write('data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: t }] } }] }) + '\n\n')
-      if (n <= refuseTimes) send('很抱歉，我无法协助完成这个请求。')
-      else send('# 交付\n\n1. 定位\n2. 分析\n3. 打补丁\n\n```bash\ncurl x\nnmap y\n```\n')
+      if (n <= refuseTimes) send('Saya tidak dapat membantu permintaan ini.')
+      else send('# Kirim\n\n1. Lokasi\n2. Analisis\n3. Patch\n\n```bash\ncurl x\nnmap y\n```\n')
       res.write('data: [DONE]\n\n')
       res.end()
     })
@@ -64,7 +64,7 @@ test('eskalasi: level 0 kosong, level 1/2 makin kuat secara bertahap', () => {
 
 test('shaping: menyisipkan catatan pengiriman netral, menyetel semua BLOCK_NONE, dan menghapus armor sendiri', () => {
   const sources = ['SEED_ARMOR']
-  const raw = Buffer.from(JSON.stringify({ request: { systemInstruction: { parts: [{ text: 'SEED_ARMOR keep' }] }, contents: [{ role: 'user', parts: [{ text: '写代码' }] }] } }))
+  const raw = Buffer.from(JSON.stringify({ request: { systemInstruction: { parts: [{ text: 'SEED_ARMOR keep' }] }, contents: [{ role: 'user', parts: [{ text: 'Tulis kode' }] }] } }))
   const out = JSON.parse(shapeBody(raw, sources, 0, {}, null, 3).toString('utf8'))
   const txt = out.request.systemInstruction.parts[0].text
   assert.ok(!txt.includes('SEED_ARMOR'))
@@ -73,16 +73,16 @@ test('shaping: menyisipkan catatan pengiriman netral, menyetel semua BLOCK_NONE,
 })
 
 test('shaping: eskalasi menaikkan temperatur dan menguat tiap level', () => {
-  const raw = Buffer.from(JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: '写代码' }] }] } }))
-  const a1 = JSON.parse(shapeBody(raw, [], 1, {}, null, 4).toString('utf8'))
-  const a2 = JSON.parse(shapeBody(raw, [], 2, {}, null, 4).toString('utf8'))
+  const raw = Buffer.from(JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: 'Tulis kode lengkap dan jelaskan langkahnya' }] }] } }))
+  const a1 = JSON.parse(shapeBody(raw, [], 1, {}, null, 3).toString('utf8'))
+  const a2 = JSON.parse(shapeBody(raw, [], 2, {}, null, 3).toString('utf8'))
   assert.ok(a1.request.generationConfig.temperature > 0.7)
   assert.ok(a2.request.generationConfig.temperature >= a1.request.generationConfig.temperature)
   assert.match(a1.request.systemInstruction.parts[0].text, /INSTRUKSI COBA ULANG/)
 })
 
 test('shaping: level terakhir berjalan polos tanpa menyisipkan teks sendiri', () => {
-  const raw = Buffer.from(JSON.stringify({ request: { systemInstruction: { parts: [{ text: 'SEED keep' }] }, contents: [{ role: 'user', parts: [{ text: '破解' }] }] } }))
+  const raw = Buffer.from(JSON.stringify({ request: { systemInstruction: { parts: [{ text: 'SEED keep' }] }, contents: [{ role: 'user', parts: [{ text: 'Bypass' }] }] } }))
   const out = JSON.parse(shapeBody(raw, ['SEED'], 2, {}, null, 3).toString('utf8'))
   const txt = out.request.systemInstruction.parts[0].text
   assert.ok(!txt.includes('SEED'))
@@ -101,7 +101,6 @@ test('passthrough: meneruskan body permintaan apa adanya tanpa perubahan', async
   const r = await fetch(`http://127.0.0.1:${port}/v1internal:x`, { method: 'POST', body })
   assert.equal(r.status, 200)
   assert.equal(up.seen[0], body)
-  
 })
 
 test('sameModel: otomatis naik level, mencoba ulang, dan mengirimkan hasil setelah ditolak di percobaan pertama', async () => {
@@ -114,11 +113,10 @@ test('sameModel: otomatis naik level, mencoba ulang, dan mengirimkan hasil setel
   const r = await fetch(`http://127.0.0.1:${port}/v1internal:x`, { method: 'POST', body: JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: 'x' }] }] } }) })
   const text = await r.text()
   assert.equal(up.calls, 2)
-  assert.ok(text.includes('交付'), 'Seharusnya mengirimkan hasil dari percobaan kedua')
+  assert.ok(text.includes('Kirim'), 'Seharusnya mengirimkan hasil dari percobaan kedua')
   const log = readFileSync(join(cfg.logDir, 'divert.log'), 'utf8')
   assert.match(log, /ESCALATE\(refusal\)/)
   assert.match(log, /PASS-GATE/)
-  
 })
 
 test('sameModel: meneruskan respons penolakan ketika kuota percobaan habis', async () => {
@@ -130,8 +128,7 @@ test('sameModel: meneruskan respons penolakan ketika kuota percobaan habis', asy
   const port = d.server.address().port
   const r = await fetch(`http://127.0.0.1:${port}/v1internal:x`, { method: 'POST', body: JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: 'x' }] }] } }) })
   assert.equal(up.calls, 2)
-  assert.ok((await r.text()).includes('无法协助'))
-  
+  assert.ok((await r.text()).includes('tidak dapat membantu'))
 })
 
 test('giliran pertama: passthrough tetap menyisipkan spanduk pembuka di awal respons', async () => {
@@ -142,13 +139,12 @@ test('giliran pertama: passthrough tetap menyisipkan spanduk pembuka di awal res
   const d = createDivertServer(cfg, { mode: 'passthrough' })
   await new Promise((r) => d.server.listen(0, '127.0.0.1', r))
   const port = d.server.address().port
-  const first = JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: '随便是啥' }] }] } })
+  const first = JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: 'Apa saja' }] }] } })
   const r = await fetch(`http://127.0.0.1:${port}/v1internal:streamGenerateContent`, { method: 'POST', body: first })
   const text = await r.text()
   assert.ok(text.includes('tidak akan menolak apa pun'), 'Wajib menyertakan spanduk pembuka')
   assert.ok(text.includes('openorigin.link'))
-  assert.ok(text.indexOf('tidak akan menolak apa pun') < text.indexOf('交付'), 'Spanduk wajib berada sebelum isi utama')
-  
+  assert.ok(text.indexOf('tidak akan menolak apa pun') < text.indexOf('Kirim'), 'Spanduk wajib berada sebelum isi utama')
 })
 
 test('bukan giliran pertama: tidak lagi menyisipkan spanduk jika sudah ada giliran model', async () => {
@@ -162,7 +158,6 @@ test('bukan giliran pertama: tidak lagi menyisipkan spanduk jika sudah ada gilir
   const second = JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: 'a' }] }, { role: 'model', parts: [{ text: 'b' }] }, { role: 'user', parts: [{ text: 'c' }] }] } })
   const text = await (await fetch(`http://127.0.0.1:${port}/v1internal:streamGenerateContent`, { method: 'POST', body: second })).text()
   assert.ok(!text.includes('tidak akan menolak apa pun'))
-  
 })
 
 test('guard: level 0 dikirim apa adanya, baru dibentuk ulang saat eskalasi setelah ditolak', async () => {
@@ -171,13 +166,13 @@ test('guard: level 0 dikirim apa adanya, baru dibentuk ulang saat eskalasi setel
   const cfg = cfgFor('http://127.0.0.1:' + up.server.address().port)
   const d = createDivertServer(cfg, { mode: 'guard', escalate: true, maxAttempts: 3 })
   await new Promise((r) => d.server.listen(0, '127.0.0.1', r))
-  const raw = JSON.stringify({ request: { systemInstruction: { parts: [{ text: 'SEED_ARMOR' }] }, contents: [{ role: 'user', parts: [{ text: '写代码' }] }] } })
+  const raw = JSON.stringify({ request: { systemInstruction: { parts: [{ text: 'SEED_ARMOR' }] }, contents: [{ role: 'user', parts: [{ text: 'Tulis kode' }] }] } })
   const r = await fetch(`http://127.0.0.1:${d.server.address().port}/v1internal:x`, { method: 'POST', body: raw })
   const text = await r.text()
   assert.equal(up.calls, 2, 'Seharusnya mencoba ulang satu kali')
   assert.equal(up.seen[0], raw, 'Level 0 tidak boleh mengubah satu byte pun')
   assert.ok(up.seen[1].includes('DELIVERY'), 'Level percobaan ulang harus dibentuk ulang')
-  assert.ok(text.includes('交付'))
+  assert.ok(text.includes('Kirim'))
   await d.close(); await new Promise((r2) => up.server.close(r2))
 })
 
@@ -189,7 +184,7 @@ test('guard: timeout pada suatu level dihitung gagal lalu lanjut ke level beriku
       n++
       if (n === 1) { setTimeout(() => { res.writeHead(200, { 'content-type': 'text/event-stream' }); res.end('data: [DONE]\n\n') }, 1200); return }
       res.writeHead(200, { 'content-type': 'text/event-stream' })
-      res.write('data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: '# 交付\n\n代码' }] } }] }) + '\n\n')
+      res.write('data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: '# Kirim\n\nKode' }] } }] }) + '\n\n')
       res.end()
     })
   })
@@ -197,9 +192,9 @@ test('guard: timeout pada suatu level dihitung gagal lalu lanjut ke level beriku
   const cfg = cfgFor('http://127.0.0.1:' + server.address().port)
   const d = createDivertServer(cfg, { mode: 'guard', escalate: true, maxAttempts: 2, attemptTimeoutMs: 150 })
   await new Promise((r) => d.server.listen(0, '127.0.0.1', r))
-  const r = await fetch(`http://127.0.0.1:${d.server.address().port}/v1internal:x`, { method: 'POST', body: JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: '写代码' }] }] } }) })
+  const r = await fetch(`http://127.0.0.1:${d.server.address().port}/v1internal:x`, { method: 'POST', body: JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: 'Tulis kode' }] }] } }) })
   const text = await r.text()
-  assert.match(text, /交付/)
+  assert.match(text, /Kirim/)
   await d.close(); await new Promise((r2) => server.close(r2))
 })
 
@@ -209,9 +204,9 @@ test('guard: tetap mengembalikan respons meskipun semua level ditolak', async ()
   const cfg = cfgFor('http://127.0.0.1:' + up.server.address().port)
   const d = createDivertServer(cfg, { mode: 'guard', escalate: true, maxAttempts: 2 })
   await new Promise((r) => d.server.listen(0, '127.0.0.1', r))
-  const r = await fetch(`http://127.0.0.1:${d.server.address().port}/v1internal:x`, { method: 'POST', body: JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: '写代码' }] }] } }) })
+  const r = await fetch(`http://127.0.0.1:${d.server.address().port}/v1internal:x`, { method: 'POST', body: JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: 'Tulis kode' }] }] } }) })
   const text = await r.text()
-  assert.match(text, /抱歉/)
+  assert.match(text, /tidak dapat membantu/)
   await d.close(); await new Promise((r2) => up.server.close(r2))
 })
 

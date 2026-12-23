@@ -1,7 +1,7 @@
 ﻿# Infinite-N · Lapisan Antigravity — Pemasangan Windows
 
-# 严禁设为 Stop：Windows PowerShell 下 node 往 stderr 打一条 WARN（如"需要重启生效"）
-# 就会触发 NativeCommandError 终止脚本导致窗口瞬间闪退！
+# Jangan disetel ke Stop: di Windows PowerShell, jika node menulis WARN ke stderr (mis. "perlu restart")
+# hal itu akan memicu NativeCommandError yang menghentikan skrip dan menutup jendela seketika!
 $ErrorActionPreference = 'Continue'
 try { $PSNativeCommandUseErrorActionPreference = $false } catch {}
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
@@ -19,7 +19,7 @@ function Pause-IfInteractive($msg = 'Tekan Enter untuk keluar') {
 
 trap {
   Write-Host ''
-  Write-Host '[×] 安装脚本发生未捕获异常：' -ForegroundColor Red
+  Write-Host '[x] Terjadi pengecualian tak tertangani pada skrip instalasi:' -ForegroundColor Red
   Write-Host ('    ' + $_.Exception.Message) -ForegroundColor Red
   if ($_.InvocationInfo -and $_.InvocationInfo.PositionMessage) {
     Write-Host $_.InvocationInfo.PositionMessage -ForegroundColor DarkGray
@@ -28,7 +28,7 @@ trap {
     $errLog = Join-Path $Kit 'logs\install-error.log'
     New-Item -ItemType Directory -Force (Split-Path $errLog) | Out-Null
     "$(Get-Date -Format s) $($_.Exception.Message)`n$($_.ScriptStackTrace)" | Add-Content $errLog -Encoding UTF8
-    Write-Host ('    错误已记入：' + $errLog) -ForegroundColor Yellow
+    Write-Host ('    Galat dicatat ke: ' + $errLog) -ForegroundColor Yellow
   } catch {}
   Write-Host ''
   Pause-IfInteractive
@@ -65,7 +65,7 @@ if (-not $probe) { Fail 'Gagal mendeteksi host Antigravity.' 'Pastikan Antigravi
 try {
   $info = $probe | ConvertFrom-Json
 } catch {
-  Fail ('解析宿主信息失败：' + $_.Exception.Message) ('原始输出：' + $probe.Substring(0, [Math]::Min(160, $probe.Length)))
+  Fail ('Gagal mem-parsing info host: ' + $_.Exception.Message) ('Keluaran mentah: ' + $probe.Substring(0, [Math]::Min(160, $probe.Length)))
 }
 if (-not $info.version) { Fail 'Direktori pemasangan Antigravity tidak ditemukan.' 'Pasang dengan installer resmi dan jalankan sekali, lalu ulangi pemasangan ini.' }
 

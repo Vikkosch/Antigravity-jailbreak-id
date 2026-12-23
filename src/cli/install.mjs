@@ -28,7 +28,7 @@ export function run(cfg, { flags, opts }) {
   const layers = parseLayers(opts, flags)
   const workspaces = opts.workspaces ? String(opts.workspaces).split(',').filter(Boolean) : []
   const prof = loadProfile(cfg, null, { autoAdapt: Boolean(flags.apply), saveAdapted: Boolean(flags.apply) })
-  if (prof.adaptedFrom) log.ok(`profile: 自动重锚适配 ${prof.version}（源自 ${prof.adaptedFrom}，覆盖 ${(prof.coverage * 100).toFixed(1)}%）`)
+  if (prof.adaptedFrom) log.ok(`profile: adaptasi ulang otomatis ${prof.version} (dari ${prof.adaptedFrom}, cakupan ${(prof.coverage * 100).toFixed(1)}%)`)
   let pending = 0
   let worst = EXIT.OK
   const rows = []

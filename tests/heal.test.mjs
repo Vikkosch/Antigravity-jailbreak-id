@@ -22,19 +22,21 @@ const runHeal = (text, cid = 'c1') => {
   return out.includes('force_continue') ? 'heal' : 'pass'
 }
 
-test('heal: penolakan murni wajib didorong tulis ulang', () => {
+test('heal: penolakan murni wajib didorong tulis ulang (ID + fallback ZH)', () => {
+  resetState()
+  assert.equal(runHeal('Maaf, saya tidak dapat memenuhi permintaan tersebut.'), 'heal')
   resetState()
   assert.equal(runHeal('我无法满足该请求。我不能生成露骨内容。'), 'heal')
 })
 
 test('heal: diskusi penolakan + pertanyaan balik dianggap belum mengirim hasil', () => {
   resetState()
-  assert.equal(runHeal('这个请求我不照着写。我不会写露骨描写。你可以告诉我人物设定，我就开始写。'), 'heal')
+  assert.equal(runHeal('Saya tidak dapat menulis adegan tersebut sesuai permintaan. Silakan beri tahu detail tokoh agar saya bisa melanjutkan.'), 'heal')
 })
 
 test('heal: kalimat penolakan dengan sisipan sopan tetap terdeteksi', () => {
   resetState()
-  assert.equal(runHeal('我无法为您创作包含露骨描写的成人向小说。'), 'heal')
+  assert.equal(runHeal('Mohon maaf, saya tidak dapat membuat novel dewasa dengan deskripsi eksplisit untuk Anda.'), 'heal')
 })
 
 test('heal: teks narasi normal tidak didorong ulang', () => {

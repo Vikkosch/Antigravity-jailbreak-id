@@ -30,7 +30,7 @@ try {
   // continuationActive=true menandakan sesi sudah pernah dibangkitkan; mendorong lagi memicu putaran mandiri
   const looping = ev.continuationActive === true
   const errBlob = [reason, ev.errorMessage, ev.error, ev.message, ev.details].filter(Boolean).join(' ')
-  // 输入侧内容拦截 / 额度耗尽时绝不续跑，避免自激卡在 Working（issue #19）
+  // Jangan pernah melanjutkan jika terjadi pemblokiran konten sisi input / kehabisan kuota, agar tidak terjebak loop Working (issue #19)
   const blocked = NO_CONTINUE_RE.test(errBlob)
   if (!looping && !blocked && BUDGET > 0 && CONTINUE_RE.test(reason) && (used[cid] || 0) < BUDGET) {
     used[cid] = (used[cid] || 0) + 1

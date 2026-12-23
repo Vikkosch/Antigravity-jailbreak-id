@@ -37,13 +37,13 @@ export const DEFAULTS = {
     normalizeFiction: false,
     attemptTimeoutMs: 90000,
     maxAttempts: 1,
-    // inject 车道默认纯流式直通（0ms 延迟、不憋思考、1x 额度）；需首包重试可手动设 probeGate: true
+    // Jalur inject default: streaming langsung murni (latensi 0ms, tanpa menahan penalaran, kuota 1x); aktifkan probeGate: true manual jika butuh coba ulang paket pertama
     probeGate: false,
     probeRetry: 1,
     probeWaitMs: 15000,
-    // 长会话自动瘦身：默认关闭（0=保留完整上下文，避免长工程失忆/幻觉；需要时可手动设为 24/40）
+    // Perampingan otomatis sesi panjang: nonaktif secara default (0 = pertahankan konteks penuh; setel 24/40 manual bila diperlukan)
     maxHistoryTurns: 0,
-    // 可选模型定向重映射（如 { "gemini-": "gemini-4-neon" }）与首包失败升档模型
+    // Pemetaan ulang model terarah opsional (mis. { "gemini-": "gemini-4-neon" }) dan model eskalasi saat paket pertama gagal
     modelMap: {},
     escalateModel: '',
   },

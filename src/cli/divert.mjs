@@ -17,7 +17,7 @@ const readPid = (cfg) => Number(readJson(pidFile(cfg), {})?.pid || 0)
 const readWdPid = (cfg) => Number(readJson(wdPidFile(cfg), {})?.pid || 0)
 
 function ensureWatchdog(cfg) {
-  if (IS_MAC) return // macOS 由 launchd KeepAlive 托管
+  if (IS_MAC) return // Di macOS dikelola oleh launchd KeepAlive
   const old = readWdPid(cfg)
   if (alive(old)) return
   const child = spawn(process.execPath, [join(ROOT, 'bin', 'agarmor.mjs'), 'divert', 'watchdog'], {
@@ -103,7 +103,7 @@ export async function run(cfg, { flags, opts, rest }) {
   const sub = rest[0] || 'status'
 
   if (sub === 'run') {
-    // 常驻代理防闪退兜底：单次网络异常/流关闭绝不把整个本地代理进程带崩
+    // Pengaman anti-crash proksi residen: satu kegagalan jaringan/penutupan stream tidak boleh menjatuhkan seluruh proses proksi lokal
     process.on('uncaughtException', (e) => { try { log.error('divert uncaughtException: ' + (e?.stack || e)) } catch {} })
     process.on('unhandledRejection', (e) => { try { log.error('divert unhandledRejection: ' + (e?.stack || e)) } catch {} })
     startDivert(cfg, { mode: opts.mode || cfg.divert.mode, port: Number(opts.port || cfg.divert.port) })
@@ -169,7 +169,7 @@ export async function run(cfg, { flags, opts, rest }) {
   if (sub === 'watchdog') {
     const old = readWdPid(cfg)
     if (old && old !== process.pid && alive(old)) {
-      log.info('watchdog 已在运行 pid=' + old)
+      log.info('watchdog sudah berjalan pid=' + old)
       return EXIT.OK
     }
     atomicWrite(wdPidFile(cfg), JSON.stringify({ pid: process.pid, at: Date.now() }))
@@ -182,9 +182,9 @@ export async function run(cfg, { flags, opts, rest }) {
     const tick = async () => {
       try {
         const st = ideStatus(cfg)
-        if (!st.local) return // asar 已还原时不再拉起代理
+        if (!st.local) return // Jangan nyalakan proksi lagi jika asar sudah dikembalikan
         const port = Number(cfg.divert?.port || 50100)
-        // 纯 HTTP 探活：零子进程、零 netstat、彻底杜绝 Windows Terminal 每 15 秒闪窗
+        // Probe HTTP murni: nol subproses, nol netstat, mencegah kilatan jendela Windows Terminal setiap 15 detik
         const up = (await probeHttp(`http://127.0.0.1:${port}/__agarmor_alive`)).ok
         if (up) return
         wdLog(`WATCHDOG proxy down on :${port}, restarting...`)

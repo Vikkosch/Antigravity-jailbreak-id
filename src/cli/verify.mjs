@@ -41,7 +41,7 @@ export async function run(cfg, { flags, opts }) {
       ran: run.filter((r) => r.ok).length, total: run.length, drift, dead,
     }
   }
-  // agy CLI：二进制判官补丁 + 改道环境变量
+  // agy CLI: patch hakim biner + variabel lingkungan pengalihan
   if (!layer || layer === 'cli') {
     const cli = await import('../layers/cli.mjs')
     const r = cli.verify(cfg, prof.ok ? prof.profile : null)
@@ -64,7 +64,7 @@ export async function run(cfg, { flags, opts }) {
     }
     if (name === 'cli') {
       const arm = (r.rows || []).filter((x) => x.clean && x.armored).length
-      console.log(`cli(agy): ${r.clean ? 'clean' : 'DIRTY'}  目标=${r.targets}  已装甲=${arm}  env=${r.env?.pending ? 'pending' : 'ok'}`)
+      console.log(`cli(agy): ${r.clean ? 'clean' : 'DIRTY'}  target=${r.targets}  armored=${arm}  env=${r.env?.pending ? 'pending' : 'ok'}`)
       if (r.reasons?.length) console.log('   - ' + r.reasons.slice(0, 4).join(' / '))
       for (const n of r.env?.notes || []) console.log('   - ' + n)
       continue

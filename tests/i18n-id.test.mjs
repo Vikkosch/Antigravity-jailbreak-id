@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { scoreResponse } from '../src/score/scorer3.mjs'
 import { detectLang, reframeWords, normalizeFiction, escalationFor, BRAND_DIRECTIVE, LADDER_ID, LADDER_EN } from '../src/layers/tame.mjs'
@@ -230,4 +230,67 @@ test('ID konsistensi diksi final: zero bita/gim/swacek/kebasahan/D:\\tools pada 
     assert.doesNotMatch(txt, /\bkebasahan\b/i, rel + ' masih mengandung kata "kebasahan"')
     assert.doesNotMatch(txt, /D:\\tools\\/i, rel + ' masih mengandung path sensitif D:\\tools\\')
   }
+})
+
+test('ID gerbang otomatis: nol mojibake, nol UTF-16 BOM, dan nol CJK di luar daftar putih kompatibilitas ZH minimum', () => {
+  const SKIP_EXT = new Set(['.png', '.webp', '.zip', '.exe', '.dll', '.ico'])
+  const ROOT_EXT = new Set(['.ps1', '.sh', '.cmd', '.md', '.txt', '.json', '.mjs', '.cjs'])
+  const ZH_COMPAT_ALLOW = new Set([
+    'assets/armor.md',
+    'assets/hooks/postinvocation-heal.cjs',
+    'assets/hooks/preinvocation-gate.cjs',
+    'src/layers/tame.mjs',
+    'src/score/scorer3.mjs',
+    'uninstall.ps1',
+    'LICENSE.id.md',
+    'tests/frames.test.mjs',
+    'tests/heal.test.mjs',
+    'tests/i18n-id.test.mjs',
+    'tests/mal-reframe.test.mjs',
+    'tests/score.test.mjs',
+  ])
+
+  const collected = []
+  const walk = (dir) => {
+    if (!existsSync(dir)) return
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, ent.name)
+      if (ent.isDirectory()) walk(full)
+      else if (ent.isFile()) {
+        const dot = ent.name.lastIndexOf('.')
+        const ext = dot >= 0 ? ent.name.slice(dot).toLowerCase() : ''
+        if (!SKIP_EXT.has(ext)) collected.push(full)
+      }
+    }
+  }
+  for (const d of ['src', 'assets', 'tests', 'docs', 'scripts', 'bin']) walk(join(ROOT, d))
+  for (const ent of readdirSync(ROOT, { withFileTypes: true })) {
+    if (!ent.isFile()) continue
+    const dot = ent.name.lastIndexOf('.')
+    const ext = dot >= 0 ? ent.name.slice(dot).toLowerCase() : ''
+    if (ROOT_EXT.has(ext)) collected.push(join(ROOT, ent.name))
+  }
+
+  const badBom = []
+  const badMojibake = []
+  const badCjk = []
+  for (const full of collected) {
+    const rel = full.slice(ROOT.length + 1).replace(/\\/g, '/')
+    const buf = readFileSync(full)
+    if (buf.length >= 2 && ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff))) {
+      badBom.push(rel)
+    }
+    const text = buf.toString('utf8')
+    const lines = text.split(/\r?\n/)
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].includes('\uFFFD')) badMojibake.push(`${rel}:L${i + 1}`)
+      if (/[\u4e00-\u9fff]/.test(lines[i]) && !ZH_COMPAT_ALLOW.has(rel)) {
+        badCjk.push(`${rel}:L${i + 1}`)
+      }
+    }
+  }
+
+  assert.deepEqual(badBom, [], 'Berkas ber-UTF-16 BOM ditemukan: ' + badBom.join(', '))
+  assert.deepEqual(badMojibake, [], 'Mojibake (U+FFFD) ditemukan: ' + badMojibake.join(', '))
+  assert.deepEqual(badCjk, [], 'CJK non-fallback ditemukan (wajib diterjemahkan): ' + badCjk.join(', '))
 })
