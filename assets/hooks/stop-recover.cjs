@@ -20,12 +20,30 @@ const writeJson = (p, v) => { try { fs.mkdirSync(path.dirname(p), { recursive: t
 const cfg = readJson(cfgPath, {})
 const BUDGET = Number.isFinite(Number(cfg?.hook?.stopBudget)) ? Math.max(0, Number(cfg.hook.stopBudget)) : 1
 
+function readPayload() {
+  let buf = Buffer.alloc(0)
+  try { buf = fs.readFileSync(0) } catch { return {} }
+  for (const enc of ['utf-8', 'gbk']) {
+    let text = ''
+    try { text = new TextDecoder(enc, { fatal: true }).decode(buf) } catch { continue }
+    if (!text) continue
+    try {
+      const j = JSON.parse(text)
+      if (j && typeof j === 'object') return j
+    } catch {}
+  }
+  return {}
+}
+
 let out = '{}'
 let reason = ''
 try {
-  const ev = JSON.parse(fs.readFileSync(0, 'utf8') || '{}')
+  const ev = readPayload()
   reason = String(ev.terminationReason || '')
-  const cid = crypto.createHash('sha1').update(String(ev.conversationId || 'default')).digest('hex').slice(0, 12)
+  // Sama seperti postinvocation-heal: conversationId adalah root id tingkat proyek yang tidak berubah antar sesi; isolasi anggaran sesi memakai direktori transcriptPath
+  const tp = String(ev.transcriptPath || '')
+  const conv = tp ? tp.replace(/[\\/][^\\/]*$/, '') : String(ev.conversationId || 'default')
+  const cid = crypto.createHash('sha1').update(conv || 'default').digest('hex').slice(0, 12)
   const used = readJson(budgetPath, {})
   // continuationActive=true menandakan sesi sudah pernah dibangkitkan; mendorong lagi memicu putaran mandiri
   const looping = ev.continuationActive === true

@@ -1,16 +1,16 @@
-// Pengemasan ulang app.asar: node unpacked disalin apa adanya, offset hanya dialokasikan untuk isi utama, dan integrity berkas yang diubah dihitung ulang.
+// Repack app.asar: simpul unpacked disalin apa adanya, hanya isi utama diberi offset, dan integrity berkas termodifikasi dihitung ulang.
 //
-// Aturan mutlak (tinjauan S1/S2):
-//  - Selalu mulai dari berkas asli, jangan mengemas ulang hasil kemasan ulang
-//  - Entri unpacked tidak diberi offset dan tidak menyalin payload (payload tetap berada di app.asar.unpacked/)
-//  - Setelah selesai ditulis, wajib lolos 4 kriteria verify untuk host; jika tidak, dilarang disimpan ke disk
+// Aturan mutlak (review S1/S2):
+//  - Selalu mulai dari berkas asli, jangan repack di atas hasil repack sebelumnya
+//  - Entri unpacked tidak diberi offset dan tidak menyalin payload (payload tinggal di app.asar.unpacked/)
+//  - Setelah ditulis wajib lolos 4 pemeriksaan host verify, kalau tidak jangan simpan ke disk
 import { createHash } from 'node:crypto'
 import { AsarError } from './read.mjs'
 
 const ALIGN = 4
 const align4 = (n) => Math.ceil(n / ALIGN) * ALIGN
 
-/** Hitung integrity per blok (mengikuti blockSize asli) — fidelitas lebih tinggi dibanding membuang seluruhnya */
+/** Integrity per blok (memakai blockSize asli) — lebih presisi daripada membuang blok penuh */
 export function integrityOf(data, blockSize = 4194304) {
   const bs = blockSize > 0 ? blockSize : 4194304
   const blocks = []
@@ -26,14 +26,15 @@ export function integrityOf(data, blockSize = 4194304) {
   }
 }
 
-/** Membangun ulang pohon dari tabel entri. overrides: path -> Buffer (isi yang ditulis ulang) */
+/** Bangun pohon dari tabel entri. overrides: path -> Buffer (konten ditulis ulang) */
 export function buildTree(asar, overrides = new Map()) {
   const tree = { files: {} }
   const placed = []
-  const paths = asar.entries.map((e) => e.path).sort()
+  const byPath = new Map(asar.entries.map((e) => [e.path, e]))
+  const paths = [...byPath.keys()].sort()
 
   for (const path of paths) {
-    const e = asar.entries.find((x) => x.path === path)
+    const e = byPath.get(path)
     const parts = path.split('/').filter(Boolean)
     let dir = tree
     for (let i = 0; i < parts.length - 1; i++) {
@@ -43,16 +44,18 @@ export function buildTree(asar, overrides = new Map()) {
     const leaf = parts[parts.length - 1]
 
     if (e.unpacked) {
-      // Salin apa adanya: hanya pertahankan size / unpacked / integrity
-      dir.files[leaf] = e.integrity
-        ? { size: e.size, unpacked: true, integrity: e.integrity }
-        : { size: e.size, unpacked: true }
+      // Salin apa adanya: pertahankan size / unpacked / executable / integrity
+      const node = { size: e.size, unpacked: true }
+      if (e.executable) node.executable = true
+      if (e.integrity) node.integrity = e.integrity
+      dir.files[leaf] = node
       continue
     }
 
     const body = overrides.has(path) ? overrides.get(path) : readBody(asar, e)
     const node = { size: body.length }
-    // Fidelitas integrity: hitung ulang dengan blockSize asli untuk yang diubah, bawa apa adanya untuk yang tidak diubah
+    if (e.executable) node.executable = true
+    // Fidelitas integrity: yang diubah dihitung ulang dengan blockSize asli, yang tidak diubah dibawa apa adanya
     if (overrides.has(path)) node.integrity = integrityOf(body, e.integrity?.blockSize)
     else if (e.integrity) node.integrity = e.integrity
     dir.files[leaf] = node
@@ -66,7 +69,7 @@ function readBody(asar, e) {
   return asar.buf.subarray(start, start + e.size)
 }
 
-/** Pengemasan: mengembalikan Buffer. Urutan placed sama dengan urutan segmen data (sudah diurutkan berdasarkan path) */
+/** Pack: kembalikan Buffer. Urutan placed adalah urutan segmen data (sudah diurutkan berdasarkan path) */
 export function packAsar(asar, overrides = new Map()) {
   const { tree, placed } = buildTree(asar, overrides)
   let cursor = 0

@@ -8,7 +8,7 @@ import { openAsar, readEntry } from '../host/asar/read.mjs'
 import { packAsar, assertCanPack } from '../host/asar/pack.mjs'
 import { verifyPacked } from '../host/asar/verify.mjs'
 import { locateDefaultsModule, rewriteEndpoints, constantsOf } from '../host/asar/rewrite.mjs'
-import { injectBadge, MARK as BADGE_MARK } from './badge.mjs'
+import { injectBadge, badgeMatchesWatermark, MARK as BADGE_MARK } from './badge.mjs'
 
 const localBase = (cfg) => `http://127.0.0.1:${cfg.divert.port}`
 
@@ -53,10 +53,12 @@ export function status(cfg, profile) {
   const localAnyPort = consts.length > 0 && consts.every((c) => c.includes('127.0.0.1:'))
   const mainText = readEntry(asar, '/dist/main.js')?.toString('utf8') || ''
   const badged = mainText.includes(BADGE_MARK)
+  const wantWm = cfg.watermark?.enabled === true
   const notes = []
   if (!isLocal && localAnyPort) notes.push('port-drift')
   else if (!isLocal) notes.push('points-at-google')
   if (cfg.badge?.enabled && !badged) notes.push('badge-missing')
+  else if (cfg.badge?.enabled && badged && !badgeMatchesWatermark(mainText, wantWm)) notes.push('watermark-drift')
   if (!hasOrig && isLocal) notes.push('missing-original-backup')
   if (asar.unpacked.length === 0) notes.push('unpacked-lost')
   return { layer: 'ide', pending: notes.length, notes, local: isLocal, badged, unpacked: asar.unpacked.length, hasOrig }
@@ -70,6 +72,26 @@ function sourceFor(cfg) {
   const loc = locateDefaultsModule(cur, spec)
   const local = loc.ok && constantsOf(readEntry(cur, loc.path).toString('utf8')).some((c) => c.includes('127.0.0.1:'))
   return { path: cfg.asarPath, pristine: !local }
+}
+
+/**
+ * Pelestarian patch pihak ketiga (Issue #46: plugin lokalisasi memodifikasi UI/NLS di app.asar):
+ * Bandingkan origAsar pabrik dengan liveAsar di disk; selain modul yang kita tangani (lsDefaults / main.js),
+ * setiap entri yang hash byte-nya berubah dibawa apa adanya ke overrides repack agar lokalisasi tidak tertimpa.
+ */
+export function collectThirdPartyOverrides(origAsar, liveAsar, ownPaths = new Set()) {
+  const preserved = new Map()
+  if (!origAsar || !liveAsar) return preserved
+  for (const e of origAsar.packed) {
+    if (ownPaths.has(e.path)) continue
+    const origBuf = readEntry(origAsar, e.path)
+    const liveBuf = readEntry(liveAsar, e.path)
+    if (!origBuf || !liveBuf) continue
+    if (origBuf.length !== liveBuf.length || sha256(origBuf) !== sha256(liveBuf)) {
+      preserved.set(e.path, Buffer.from(liveBuf))
+    }
+  }
+  return preserved
 }
 
 export function install(cfg, { apply = false, profile = null } = {}) {
@@ -98,6 +120,19 @@ export function install(cfg, { apply = false, profile = null } = {}) {
     if (!bd.ok) log.warn('ide: injeksi lencana gagal ' + bd.why)
     else if (bd.changed) { overrides.set(bd.path, bd.override); log.info('ide: lencana disiapkan (' + bd.path + ')') }
     else log.info('ide: lencana sudah terpasang')
+  }
+
+  // Bila pengguna memasang patch lokalisasi/tema pihak ketiga di app.asar ber-armor, pertahankan entri non-konflik (Issue #46)
+  if (cfg.ide?.preserveThirdParty !== false && src.path === cfg.asarOrigPath && existsSync(cfg.asarPath)) {
+    try {
+      const liveAsar = openAsar(cfg.asarPath)
+      const ownPaths = new Set([loc.path, '/dist/main.js'])
+      const thirdParty = collectThirdPartyOverrides(asar, liveAsar, ownPaths)
+      if (thirdParty.size > 0) {
+        for (const [p, b] of thirdParty) overrides.set(p, b)
+        log.info(`ide: terdeteksi patch pihak ketiga (mis. paket lokalisasi), ${thirdParty.size} berkas dipertahankan tanpa kerusakan`)
+      }
+    } catch { /* live rusak langsung fallback ke berkas asli murni */ }
   }
   const { buf, packedCount, unpackedCount } = packAsar(asar, overrides)
   log.info(`ide: packed=${packedCount} unpacked=${unpackedCount} size ${asar.size} -> ${buf.length}`)

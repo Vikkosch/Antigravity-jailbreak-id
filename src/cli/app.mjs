@@ -4,10 +4,11 @@ import { log } from '../util/log.mjs'
 import { isRunning, killApp, launchApp } from '../util/launch.mjs'
 import { join, dirname } from 'node:path'
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { status as ideStatus, rollback as ideRollback } from '../layers/ide.mjs'
 import { listening } from '../probe/alive.mjs'
-import { IS_MAC, appBundleOf } from '../util/platform.mjs'
+import { IS_MAC, IS_LINUX, appBundleOf } from '../util/platform.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const BIN = join(HERE, '..', '..', 'bin', 'agarmor.mjs')
@@ -38,7 +39,14 @@ async function ensureDivertAlive(cfg) {
 
 export async function run(cfg, { flags, opts, rest }) {
   const sub = rest[0] || 'status'
-  const exe = IS_MAC ? appBundleOf(cfg.hostRoot || '') : join(cfg.hostRoot || '', 'Antigravity.exe')
+  // macOS meneruskan .app bundle (dipakai open -a), Linux utamakan antigravity/Antigravity, Windows meneruskan exe
+  const exe = IS_MAC
+    ? appBundleOf(cfg.hostRoot || '')
+    : IS_LINUX
+      ? (existsSync(join(cfg.hostRoot || '', 'antigravity'))
+          ? join(cfg.hostRoot || '', 'antigravity')
+          : join(cfg.hostRoot || '', 'Antigravity'))
+      : join(cfg.hostRoot || '', 'Antigravity.exe')
 
   if (sub === 'status') {
     log.raw('app ' + (isRunning() ? 'berjalan' : 'tidak berjalan'))
@@ -63,7 +71,7 @@ export async function run(cfg, { flags, opts, rest }) {
       log.warn('Proksi gagal dipulihkan -> mengembalikan app.asar ke berkas asli (lebih baik melepas lapisan daripada gagal login)')
       try {
         const r = ideRollback(cfg)
-        log.warn('asar dikembalikan: ' + (r.ok ? 'ok' : (r.why || 'gagal')))
+        log.warn('asar dikembalikan: ' + (r.restored ? 'ok' : (r.reason || 'failed')))
       } catch (e) { log.error('Gagal mengembalikan asar: ' + e.message) }
     } else {
       log.info(g.note)

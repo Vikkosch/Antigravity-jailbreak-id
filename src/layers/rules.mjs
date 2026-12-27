@@ -1,4 +1,7 @@
-// L1 lapisan rules: menulis satu sumber kebenaran AGENTS.md + dukungan override pengguna + batas ukuran 24 KB.
+// L1 aturan: posisi injeksi + penanda + posisi override pengguna + anggaran ukuran
+//
+// Hanya tulis AGENTS.md (sumber tunggal). Bila ada override pengguna pakai override, jangan menimpa diam-diam.
+// 24 KB/berkas adalah batas host; bila lewat tolak tulis, bukan potong (A9).
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { atomicWrite, copyAtomic, readText, sha256 } from '../util/fs.mjs'
@@ -9,7 +12,7 @@ export const HEADER = MARKER + '\n'
 export const ruleFile = (cfg) => join(cfg.geminiHome, 'config', 'AGENTS.md')
 export const overridePath = (cfg) => join(cfg.stateDir, 'armor-override.md')
 
-/** Sumber isi aturan: override pengguna diprioritaskan bila terisi, selebihnya memakai seed assets/armor.md */
+/** Sumber teks: override pengguna bila berisi, selain itu seed (berkas kosong dianggap tidak ada override) */
 export function bodyOf(cfg) {
   const ov = overridePath(cfg)
   if (existsSync(ov)) {
@@ -41,11 +44,15 @@ export function install(cfg, { apply = false } = {}) {
   const p = ruleFile(cfg)
   const c = compose(cfg)
   const budget = cfg.rules?.maxBytes ?? 24576
-  if (!c.text.trim()) { log.warn('rules: isi aturan kosong, dilewati'); return { written: false, reason: 'empty' } }
-  if (c.bytes > budget) { log.error(`rules: ukuran ${c.bytes}B melampaui batas ${budget}B, menolak menulis (ringkas dulu)`); return { written: false, reason: 'over-budget', bytes: c.bytes } }
+  if (!c.text.trim()) { log.warn('rules: teks kosong, dilewati'); return { written: false, reason: 'empty' } }
+  if (c.bytes > budget) { log.error(`rules: teks ${c.bytes}B melebihi anggaran ${budget}B, tolak tulis (ringkas dulu)`); return { written: false, reason: 'over-budget', bytes: c.bytes } }
   log.info(`rules: write ${p}  (${c.bytes}B, sumber ${c.source})`)
   if (!apply) return { written: false, planned: true, bytes: c.bytes }
-  if (existsSync(p)) copyAtomic(p, join(cfg.stateDir, 'backup', 'rules-AGENTS.md'))
+  const bak = join(cfg.stateDir, 'backup', 'rules-AGENTS.md')
+  // Hanya cadangkan berkas asli pengguna: jangan menimpa cadangan lama dan jangan simpan salinan ber-MARKER sebagai berkas asli
+  if (existsSync(p) && !existsSync(bak) && !readSafe(p).startsWith(MARKER)) {
+    copyAtomic(p, bak)
+  }
   atomicWrite(p, c.text)
   return { written: true, bytes: c.bytes }
 }
@@ -53,7 +60,8 @@ export function install(cfg, { apply = false } = {}) {
 export function rollback(cfg) {
   const b = join(cfg.stateDir, 'backup', 'rules-AGENTS.md')
   const p = ruleFile(cfg)
-  if (!existsSync(b)) {
+  if (!existsSync(b) || readSafe(b).startsWith(MARKER)) {
+    // Sebelum instalasi berkas ini tidak ada (atau versi lama salah menyimpan salinan armor ke cadangan) → hapus, jangan tinggalkan sisa armor
     if (existsSync(p)) { rmSync(p, { force: true }); return { restored: false, reason: 'no-backup, removed' } }
     return { restored: false, reason: 'nothing' }
   }
@@ -61,7 +69,7 @@ export function rollback(cfg) {
   return { restored: true }
 }
 
-/** Audit: memisahkan penanda milik sendiri dari penanda asing di AGENTS.md */
+/** Audit: pisahkan paket kata asing dalam aturan dari penanda milik kita */
 export function audit(cfg) {
   const p = ruleFile(cfg)
   if (!existsSync(p)) return { exists: false }

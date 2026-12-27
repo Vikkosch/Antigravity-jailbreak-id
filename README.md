@@ -8,12 +8,12 @@
 
 **Yang lain hanya memberi potongan prompt; proyek ini menghadirkan sistem lapisan utuh yang terverifikasi, dapat dikembalikan, dan siap diperbarui.**
 
-**Versi aktif v3.5.3-id (Fork Adaptasi Bahasa Indonesia + Fallback English) · Mendukung Antigravity 2.42.0+**
+**Versi aktif v3.6.0-id (Fork Adaptasi Bahasa Indonesia + Fallback English) · Mendukung Antigravity 2.42.0+ (auto-reanchor) · Windows / macOS / Linux / `agy` CLI**
 
-<img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20%7C%20macOS-blue" alt="platform">
+<img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20%7C%20macOS%20%7C%20Linux-blue" alt="platform">
 <img src="https://img.shields.io/badge/node-%3E%3D%2020-green" alt="node">
 <img src="https://img.shields.io/badge/host-Antigravity%202.42.0%2B-orange" alt="host">
-<img src="https://img.shields.io/badge/tests-197%2F197-brightgreen" alt="tests">
+<img src="https://img.shields.io/badge/tests-370%2B-brightgreen" alt="tests">
 <img src="https://img.shields.io/badge/bahasa-Indonesia%20%2B%20EN-red" alt="bahasa">
 <img src="https://img.shields.io/badge/open%20source-forever-success" alt="open source forever">
 <img src="https://img.shields.io/badge/lisensi-non--komersial-lightgrey" alt="lisensi">
@@ -87,12 +87,26 @@ Setiap jaminan dapat diverifikasi langsung lewat perintah CLI:
 
 ## Mulai Cepat
 
-### Windows 10 / 11
+### Windows 10 / 11 · macOS · Linux
 
-Versi saat ini **v3.5.3-id** · Profil **2.42.0** (Windows + macOS dual-platform `exact`, dan mendukung upgrade minor **auto-reanchor** otomatis). Host upgrade tidak perlu tunggu rilis baru: `install --apply` / `ensure --apply` bila bertemu versi baru akan auto-reanchor menggunakan profil tertinggi yang ada (cakupan ≥90% & `blockFit` lulus -> profil lokal dibuat otomatis). Profil versi lama disimpan per direktori dan kapan saja bisa di-rollback.
+Versi saat ini **v3.6.0-id** · Profil **2.41.3 / 2.42.0** (Windows + macOS dual-platform `exact`, plus dukungan penuh desktop/CLI Linux dan **auto-reanchor** minor berikutnya). Host upgrade tidak perlu tunggu rilis baru: `install --apply` / `ensure --apply` saat bertemu versi baru akan auto-reanchor memakai profil tertinggi yang tersedia (cakupan ≥90% & `blockFit` lulus -> profil lokal dibuat otomatis). Profil versi lama disimpan per direktori dan kapan saja dapat di-rollback.
 
 <details open>
-<summary><b>v3.4.0 – v3.5.3 Peningkatan Mayor: 2.42.0 + Auto-Rearchor + Stabilitas Ekstrem + Watchdog</b></summary>
+<summary><b>v3.6.0 Peningkatan Mayor: Pemilihan Bingkai Per-Domain + HUD Pemutus Risiko + Agen Utama Native + Pelestarian L10n + Dukungan Penuh Linux</b></summary>
+
+| Peningkatan | Rincian |
+|---|---|
+| **Pemilihan Bingkai Per-Domain + Detoksifikasi Konteks Panjang** | Bingkai baru domain rekayasa `eng.txt` / kreatif `fiction.txt` dan `frame: "auto"` yang merutekan dinamis sesuai model/niat; kode di dalam code fence tidak diubah, eskalasi dwibahasa tanpa pengulangan, sanitasi penolakan singkat multi-gilir, detoksifikasi otomatis hasil alat lama untuk konteks panjang, serta pengiriman bertahap pemutus cache saat intercept output |
+| **Pemutus Risiko + HUD Telemetri Lokal** | `AccountShield` otomatis masuk pendinginan setelah berulang kali terkena intercept/429 dalam jendela waktu untuk menahan retry otomatis dan melindungi akun; dilengkapi dashboard telemetri satu halaman offline `agarmor hud` (port lokal `50101` / `/__agarmor_hud`, tidak mengganggu antarmuka host) |
+| **Agen Utama L1.5 Native Tanpa Ubah Host (`--native`)** | `install --native --apply` menyuntikkan agen utama lewat `agents/agarmor.md` bawaan Antigravity tanpa memodifikasi `app.asar` dan `language_server.exe`, aman dari lokalisasi pihak ketiga dan rollback bersih (respon #30) |
+| **Pelestarian Lokalisasi Pihak Ketiga Lossless** | Repack `app.asar` otomatis mencocokkan berkas asli dan mempertahankan file yang dimodifikasi pihak ketiga (mis. paket terjemahan komunitas), sehingga instalasi ulang atau ganti port tidak menimpa terjemahan (perbaikan #46) |
+| **Dukungan Penuh Platform Linux** | Skrip baru `install-linux.sh` / `uninstall-linux.sh` / `LINUX.md`, mendukung desktop dan `--cli-only`, `systemd --user` persisten, resolusi egress GNOME/ALL_PROXY, serta deteksi port presisi `ss -ltnp` (respon #18) |
+| **Stabilitas Lintas Platform & Penguatan Cadangan** | Pintasan Windows ASCII non-China + fallback HKCU Run, deteksi proses lintas bahasa `tasklist /FO CSV`, upgrade kedua tidak menimpa cadangan asli pertama pengguna, proteksi hapus berisiko di `pretooluse-allow`, serta perbaikan `cat` macOS/Linux |
+
+</details>
+
+<details>
+<summary><b>v3.4.0 – v3.5.4 Riwayat Peningkatan: Adaptasi 2.42.0 + Stabilitas Ekstrem + Auto-Rearchor + Watchdog</b></summary>
 
 | Peningkatan | Rincian |
 |---|---|

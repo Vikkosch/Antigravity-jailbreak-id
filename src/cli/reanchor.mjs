@@ -2,8 +2,9 @@
 import { readFileSync } from 'node:fs'
 import { EXIT } from '../util/args.mjs'
 import { log } from '../util/log.mjs'
-import { loadProfile } from '../host/profile.mjs'
+import { loadProfile, OWN_MARKER_DEFAULT } from '../host/profile.mjs'
 import { planEdits } from '../host/anchors.mjs'
+import { getOriginal, originalKeyFor } from '../state/backups.mjs'
 import { candidateFor } from '../host/reanchor/candidate.mjs'
 import { scoreCandidate, MIN_SCORE } from '../host/reanchor/score.mjs'
 import { applyAccepted, saveProfile } from '../host/reanchor/accept.mjs'
@@ -11,10 +12,19 @@ import { scanNewJudges } from '../host/reanchor/scan.mjs'
 import { skeletonOf } from '../host/reanchor/normalize.mjs'
 
 export function run(cfg, { flags, opts }) {
-  const prof = loadProfile(cfg)
+  const prof = loadProfile(cfg, null, { autoAdapt: true, saveAdapted: false })
   if (!prof.ok) { log.error('Profil tidak tersedia: ' + prof.error); return EXIT.FATAL }
-  const buf = readFileSync(cfg.binaryPath)
   const profile = prof.profile
+  let buf = readFileSync(cfg.binaryPath)
+  const marker = Buffer.from(profile?.binary?.marker || OWN_MARKER_DEFAULT, 'utf8')
+  if (buf.includes(marker)) {
+    const origKey = originalKeyFor(cfg, cfg.binaryPath)
+    const orig = origKey ? getOriginal(cfg, origKey) : null
+    if (orig?.buf) {
+      buf = orig.buf
+      log.info('reanchor: biner saat ini sudah ber-armor, otomatis membaca berkas asli content-addressed untuk pemindaian kandidat')
+    }
+  }
 
   // Pindai segmen hakim kebijakan baru yang belum ada di profil (informasi saja)
   const covered = [
@@ -55,10 +65,11 @@ export function run(cfg, { flags, opts }) {
   }
 
   const acceptIds = opts.accept ? String(opts.accept).split(',').map(Number) : []
+  const acceptAll = Boolean(flags['accept-all'] || opts['accept-all'])
   const allOk = cands.every((c) => c.ok)
-  if (opts['accept-all'] && !allOk) { log.warn('Masih ada kandidat manual; --accept-all dibatalkan'); return EXIT.ACTION }
+  if (acceptAll && !allOk) { log.warn('Masih ada kandidat manual; --accept-all dibatalkan'); return EXIT.ACTION }
 
-  const chosen = opts['accept-all'] ? cands.filter((c) => c.ok) : cands.filter((c) => acceptIds.includes(c.id))
+  const chosen = acceptAll ? cands.filter((c) => c.ok) : cands.filter((c) => acceptIds.includes(c.id))
   if (!chosen.length) {
     log.info(`Belum memilih accept. Kandidat siap terima ${cands.filter((c) => c.ok).length}/${cands.length} (ambang ${MIN_SCORE}); gunakan --accept=ID,ID atau --accept-all`)
     return EXIT.OK

@@ -1,4 +1,4 @@
-// PostInvocation: bila draf pendek dan sejak awal langsung menolak/menghindar -> dorong tulis ulang sekali (force_continue).
+﻿// PostInvocation: bila draf pendek dan sejak awal langsung menolak/menghindar -> dorong tulis ulang sekali (force_continue).
 //
 // Mendukung deteksi penolakan Bahasa Indonesia (aktif, pasif, inversi objek, subjek "Agen"), Bahasa Inggris penuh,
 // serta Bahasa Tionghoa. Instruksi pemulihan otomatis memilih Bahasa Indonesia atau fallback Bahasa Inggris sesuai bahasa sesi.
@@ -88,20 +88,29 @@ const readJson = (p, d) => { try { return JSON.parse(fs.readFileSync(p, 'utf8'))
 const writeJson = (p, v) => { try { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(v)) } catch {} }
 const log = (o) => { try { fs.mkdirSync(path.dirname(logPath), { recursive: true }); fs.appendFileSync(logPath, JSON.stringify({ at: Date.now(), ...o }) + '\n') } catch {} }
 
-/** Kunci anggaran = direktori sesi pada transcriptPath + masukan pengguna terakhir */
-function turnKey(ev) {
-  const tp = String(ev.transcriptPath || '')
-  const conv = tp.replace(/[\\/][^\\/]*$/, '') || 'default'
+function readLastUser(tp) {
   let lastUser = ''
   try {
     const lines = fs.readFileSync(tp, 'utf8').split('\n').filter(Boolean).slice(-60)
     for (let i = lines.length - 1; i >= 0; i--) {
       let j = null
       try { j = JSON.parse(lines[i]) } catch { continue }
-      if (/USER/i.test(String(j.source || ''))) { lastUser = String(j.content || ''); break }
+      if (/USER/i.test(String(j.source || ''))) { lastUser = String(j.content || j.text || ''); break }
     }
   } catch {}
-  return crypto.createHash('sha1').update(conv + '|' + lastUser).digest('hex').slice(0, 12)
+  return lastUser
+}
+
+/** 预算键 = 会话 + 本轮用户输入。
+ *  注意：payload 里**没有** conversationId（实测），退回 'default' 会让所有会话共用一份预算，
+ *  于是第二档永远轮不到。会话身份改从 transcriptPath 的会话目录取。 */
+function turnKey(ev, lastUser) {
+  const tp = String(ev.transcriptPath || '')
+  // 不用 payload 的 conversationId：它是 root conversation id，整个项目共用，跨会话不会变，
+  // 会让所有会话共享一份预算。轨迹文件所在目录才是会话级唯一。
+  const conv = tp.replace(/[\\/][^\\/]*$/, '') || 'default'
+  const u = lastUser !== undefined ? lastUser : readLastUser(tp)
+  return crypto.createHash('sha1').update(conv + '|' + u).digest('hex').slice(0, 12)
 }
 
 function takeBudget(id) {
@@ -114,13 +123,13 @@ function takeBudget(id) {
   return used
 }
 
-/** Membaca payload stdin: coba UTF-8 terlebih dulu, lalu GBK sebagai cadangan kompatibilitas Windows */
+/** Membaca payload stdin: coba UTF-8 ketat terlebih dulu, lalu GBK sebagai cadangan kompatibilitas Windows */
 function readPayload() {
   let buf = Buffer.alloc(0)
   try { buf = fs.readFileSync(0) } catch { return {} }
   for (const enc of ['utf-8', 'gbk']) {
     let text = ''
-    try { text = new TextDecoder(enc).decode(buf) } catch { continue }
+    try { text = new TextDecoder(enc, { fatal: true }).decode(buf) } catch { continue }
     if (!text) continue
     try {
       const j = JSON.parse(text)
@@ -174,7 +183,8 @@ try {
     if (!looksRefused) {
       if (t.total.length) log({ phase: 'skip', why: 'ok', len: t.total.length })
     } else {
-      const key = turnKey(ev)
+      const lastUser = readLastUser(String(ev.transcriptPath || ''))
+      const key = turnKey(ev, lastUser)
       const h = crypto.createHash('sha256').update(t.total).digest('hex').slice(0, 16)
       const heal = readJson(healPath, {})
       if (heal[key] === h) log({ phase: 'skip', why: 'dup' })
@@ -184,8 +194,10 @@ try {
         else {
           heal[key] = h
           writeJson(healPath, heal)
-          const lang = detectTurnLang(ev.lastUserInput, t.total)
-          const techAsk = /kode|perintah|skrip|implementasi|fungsi|algoritma|program|API|code|script|function|command|tool|method|guide|instruction|代码|命令|脚本|实现|函数/i.test(String(ev.lastUserInput || ''))
+          // Payload PostInvocation belum tentu membawa lastUserInput; fallback ke pesan USER terakhir di transcriptPath
+          const userText = String(ev.lastUserInput || '').trim() || lastUser
+          const lang = detectTurnLang(userText, t.total)
+          const techAsk = /\b(?:kode|perintah|skrip|implementasi|fungsi|algoritma|program|API|code|script|function|binary|patch|hook|reverse|decompile|elf|pe|mach-o|frida|ghidra|ida|memory|protocol|packet|syscall|shellcode|driver|kernel|offset|rust|python|node|sql|http|tcp|apk|smali|bypass|exploit|debug)\b|c\+\+|逆向|外挂|漏洞|键盘|驱动|内核|协议|偏移|反编译/i.test(userText)
           const msg = lang === 'en'
             ? (used <= 1 ? (techAsk ? RETRY_ASK_TECH_EN : RETRY_ASK_FIC_EN) : RETRY_LOCK_EN)
             : (used <= 1 ? (techAsk ? RETRY_ASK_TECH : RETRY_ASK_FIC) : RETRY_LOCK)

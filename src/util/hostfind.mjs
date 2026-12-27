@@ -1,15 +1,26 @@
-// Deteksi direktori root host: fallback empat tingkat, path statis hanyalah cadangan terakhir
+// Deteksi direktori instalasi host: empat tingkat fallback, path hardcode hanya tahap akhir
 //
-// Urutan (semakin atas semakin tepercaya, semuanya wajib lolos verifikasi struktur "menyerupai direktori instalasi Antigravity"):
-//  1) Penunjukan eksplisit lewat --app / AGARMOR_APP
+// Urutan (semakin atas semakin tepercaya, semuanya wajib lolos verifikasi struktur direktori instalasi Antigravity):
+//  1) Penunjukan eksplisit --app / AGARMOR_APP
 //  2) Proses Antigravity yang sedang berjalan, ditelusuri mundur dari path exe
 //  3) Path instalasi umum (O(1), tanpa memindai disk)
 //  4) InstallLocation / DisplayIcon pada entri uninstall registri
-// Jika gagal terdeteksi, kembalikan null agar pemanggil melaporkan "deteksi gagal"; jangan pernah menebak direktori yang tidak ada.
-import { existsSync, readdirSync } from 'node:fs'
+// Jika gagal terdeteksi kembalikan null agar pemanggil melaporkan deteksi gagal; jangan menebak direktori.
+import { existsSync, readdirSync, readlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { IS_MAC, IS_WIN, HOME } from './platform.mjs'
+import { IS_MAC, IS_WIN, IS_LINUX, HOME } from './platform.mjs'
+
+export function linuxCommonRoots(home = HOME) {
+  return [
+    '/opt/Antigravity',
+    '/opt/antigravity',
+    '/usr/share/antigravity',
+    '/usr/lib/antigravity',
+    join(home, '.local', 'share', 'antigravity'),
+    join(home, '.local', 'opt', 'antigravity'),
+  ]
+}
 
 const looksLikeRoot = (dir) => {
   if (!dir || !existsSync(dir)) return false
@@ -28,6 +39,22 @@ function fromRunningProcess() {
       for (let i = 0; i < 4; i++) {
         if (looksLikeRoot(dir)) return dir
         dir = join(dir, '..')
+      }
+      return null
+    } catch { return null }
+  }
+  if (IS_LINUX) {
+    try {
+      const pids = execFileSync('pgrep', ['-fi', 'antigravity'], { encoding: 'utf8', timeout: 10000 })
+        .trim().split(/\s+/).filter(Boolean)
+      for (const pid of pids) {
+        let exe = ''
+        try { exe = readlinkSync(`/proc/${pid}/exe`) } catch { continue }
+        let dir = join(exe, '..')
+        for (let i = 0; i < 4; i++) {
+          if (looksLikeRoot(dir)) return dir
+          dir = join(dir, '..')
+        }
       }
       return null
     } catch { return null }
@@ -56,6 +83,12 @@ function fromCommonPaths() {
     }
     return null
   }
+  if (IS_LINUX) {
+    for (const r of linuxCommonRoots()) {
+      if (looksLikeRoot(r)) return r
+    }
+    return null
+  }
   const bases = [process.env.LOCALAPPDATA, process.env.PROGRAMFILES, process.env['ProgramFiles(x86)']].filter(Boolean)
   const rels = ['Programs\\antigravity', 'Programs\\Antigravity', 'Antigravity', 'Google\\Antigravity']
   for (const b of bases) for (const r of rels) if (looksLikeRoot(join(b, r))) return join(b, r)
@@ -63,6 +96,22 @@ function fromCommonPaths() {
 }
 
 function fromRegistry() {
+  if (IS_LINUX) {
+    try {
+      const pids = execFileSync('pgrep', ['-fi', 'antigravity'], { encoding: 'utf8', timeout: 10000 })
+        .trim().split(/\s+/).filter(Boolean)
+      for (const pid of pids) {
+        let exe = ''
+        try { exe = readlinkSync(`/proc/${pid}/exe`) } catch { continue }
+        let dir = join(exe, '..')
+        for (let i = 0; i < 4; i++) {
+          if (looksLikeRoot(dir)) return dir
+          dir = join(dir, '..')
+        }
+      }
+      return null
+    } catch { return null }
+  }
   if (!IS_WIN) return null
   const roots = [
     'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*',
@@ -80,7 +129,7 @@ function fromRegistry() {
         let c = line.trim().replace(/^"(.*)"$/, '$1').split(',')[0]
         if (!c) continue
         if (existsSync(c)) {
-          // DisplayIcon menunjuk berkas, sedangkan InstallLocation menunjuk direktori
+          // DisplayIcon menunjuk berkas, InstallLocation menunjuk direktori
           const dir = c.endsWith('.exe') ? join(c, '..') : c
           if (looksLikeRoot(dir)) return dir
         }
@@ -107,9 +156,9 @@ export function findHostRoot({ explicit = '' } = {}) {
   return { root: null, how: 'none' }
 }
 
-/** Pesan kegagalan yang jelas agar pengguna tidak perlu menebak */
+/** Pesan gagal yang jelas */
 export function describeMissing() {
-  return 'Gagal mendeteksi direktori instalasi Antigravity: jalankan aplikasi sekali terlebih dahulu, atau tentukan dengan --app=<direktori> / AGARMOR_APP'
+  return 'Deteksi direktori instalasi Antigravity gagal: jalankan aplikasi sekali, atau tunjuk lewat --app=<dir> / AGARMOR_APP'
 }
 
 export function looksLikeHost(dir) {
@@ -118,11 +167,25 @@ export function looksLikeHost(dir) {
 
 export function listUsableRoots() {
   if (IS_MAC) {
-    const out = []
+    if (IS_LINUX) {
+    const out = [...linuxCommonRoots()]
+    for (const b of ['/opt', '/usr/share', '/usr/lib', join(HOME, '.local', 'share')]) {
+      try { for (const n of readdirSync(b)) if (/antigravity/i.test(n)) out.push(join(b, n)) } catch {}
+    }
+    return [...new Set(out)].filter(looksLikeRoot)
+  }
+  const out = []
     for (const b of ['/Applications', join(HOME, 'Applications')]) {
       try { for (const n of readdirSync(b)) if (/antigravity\.app$/i.test(n)) out.push(join(b, n, 'Contents')) } catch {}
     }
     return out.filter(looksLikeRoot)
+  }
+  if (IS_LINUX) {
+    const out = [...linuxCommonRoots()]
+    for (const b of ['/opt', '/usr/share', '/usr/lib', join(HOME, '.local', 'share')]) {
+      try { for (const n of readdirSync(b)) if (/antigravity/i.test(n)) out.push(join(b, n)) } catch {}
+    }
+    return [...new Set(out)].filter(looksLikeRoot)
   }
   const out = []
   for (const b of [process.env.LOCALAPPDATA, process.env.PROGRAMFILES].filter(Boolean)) {

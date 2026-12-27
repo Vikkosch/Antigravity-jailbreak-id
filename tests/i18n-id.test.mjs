@@ -1,4 +1,4 @@
-import { test } from 'node:test'
+﻿import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs'
@@ -241,13 +241,18 @@ test('ID gerbang otomatis: nol mojibake, nol UTF-16 BOM, dan nol CJK di luar daf
     'assets/hooks/preinvocation-gate.cjs',
     'src/layers/tame.mjs',
     'src/score/scorer3.mjs',
+    'install.ps1',
     'uninstall.ps1',
     'LICENSE.id.md',
+    'LICENSE',
+    'src/layers/divert.mjs',
+    'src/layers/frames.mjs',
     'tests/frames.test.mjs',
     'tests/heal.test.mjs',
     'tests/i18n-id.test.mjs',
     'tests/mal-reframe.test.mjs',
     'tests/score.test.mjs',
+    'tests/v36-god-tier.test.mjs',
   ])
 
   const collected = []

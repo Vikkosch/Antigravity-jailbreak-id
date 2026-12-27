@@ -1,9 +1,9 @@
 {
     "name":  "agarmor",
-    "version":  "3.5.3",
+    "version":  "3.6.0",
     "private":  true,
     "type":  "module",
-    "description":  "Infinite-N Antigravity Armor v3.5.3-id (Edisi Bahasa Indonesia + Fallback English) · auto-reanchor host upgrades + proxy watchdog + long-session trim + model routing + --lite mode + profil host 2.42.0",
+    "description":  "Infinite-N Antigravity Armor v3.6.0-id (Edisi Bahasa Indonesia + Fallback English) · domain-isolated frames + account shield HUD + native mainAgent (--native) + dukungan penuh Windows/macOS/Linux + profil host 2.41.3/2.42.0",
     "bin":  {
                 "agarmor":  "bin/agarmor.mjs"
             },

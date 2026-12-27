@@ -41,11 +41,18 @@ Write-Host '[*] Mengembalikan seluruh lapisan ke berkas asli' -ForegroundColor C
 $code = $LASTEXITCODE
 
 try {
+  $removedAutoStart = $false
   $startup = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup'
-  foreach ($lnkName in @('Infinite-N-Antigravity-Proxy.lnk', '无限N代-反重力-代理.lnk')) {
-    $lnk = Join-Path $startup $lnkName
-    if (Test-Path $lnk) { Remove-Item $lnk -Force; Write-Host ('[*] Pintasan Startup dihapus: ' + $lnkName) -ForegroundColor Cyan }
+  foreach ($name in @('agarmor-divert.lnk', 'Infinite-N-Antigravity-Proxy.lnk', '无限N代-反重力-代理.lnk')) {
+    $lnk = Join-Path $startup $name
+    if (Test-Path $lnk) { Remove-Item $lnk -Force; $removedAutoStart = $true }
   }
+  $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+  if ((Test-Path $runKey) -and (Get-ItemProperty -Path $runKey -Name 'AgArmorDivert' -ErrorAction SilentlyContinue)) {
+    Remove-ItemProperty -Path $runKey -Name 'AgArmorDivert' -ErrorAction SilentlyContinue
+    $removedAutoStart = $true
+  }
+  if ($removedAutoStart) { Write-Host '[*] Pintasan autostart Startup/Run telah dihapus' -ForegroundColor Cyan }
 } catch {}
 
 Write-Host ''

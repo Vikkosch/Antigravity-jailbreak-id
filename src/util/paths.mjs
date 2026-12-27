@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readJson } from '../util/fs.mjs'
 import { findHostRoot } from './hostfind.mjs'
-import { IS_MAC, HOME } from './platform.mjs'
+import { IS_MAC, IS_LINUX, HOME } from './platform.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const ROOT = resolve(HERE, '..', '..')
@@ -17,53 +17,66 @@ export const DEFAULTS = {
         binary: 'Resources/bin/language_server',
         asar: 'Resources/app.asar',
       }
-    : {
-        roots: [join(process.env.LOCALAPPDATA || '', 'Programs', 'antigravity')],
-        binary: 'resources/bin/language_server.exe',
-        asar: 'resources/app.asar',
-      },
+    : IS_LINUX
+      ? {
+          roots: [
+            '/opt/Antigravity',
+            '/opt/antigravity',
+            '/usr/share/antigravity',
+            '/usr/lib/antigravity',
+            join(HOME, '.local', 'share', 'antigravity'),
+            join(HOME, '.local', 'opt', 'antigravity'),
+          ],
+          binary: 'resources/bin/language_server',
+          asar: 'resources/app.asar',
+        }
+      : {
+          roots: [join(process.env.LOCALAPPDATA || '', 'Programs', 'antigravity')],
+          binary: 'resources/bin/language_server.exe',
+          asar: 'resources/app.asar',
+        },
   geminiHome: join(homedir(), '.gemini'),
-  // ~/.agents juga merupakan root hook global; uji unit harus bisa mengarahkannya ke direktori sementara agar pengujian tidak mencemari direktori asli
-  // dan meninggalkan path sementara di hooks.json asli (jika direktori sementara dihapus, seluruh hook akan menggantung).
+  // ~/.agents juga akar hook global; uji harus bisa mengarahkannya ke direktori sementara agar tidak mencemari direktori nyata
+  // dan path sementara tertinggal di hooks.json asli.
   agentsRoot: join(homedir(), '.agents'),
   divert: {
     port: 50100,
     upstream: 'https://daily-cloudcode-pa.googleapis.com',
     apiUpstream: 'https://generativelanguage.googleapis.com',
     mode: 'inject',
-    // Teks asli templat pengurai penolakan (assets/frames/gemini4.txt). Hasil uji pada soal paling ketat:
-    // injeksi deskriptif sendiri ditolak 4 kali berturut-turut, sedangkan pengulangan policy ini lolos 2/2 dalam sekali jalan.
+    // Teks lengkap bingkai policy (assets/frames/gemini4.txt).
+    // Injektor penjelasan sendiri 4x ditolak, beralih ke policy ini 2/2 lulus.
     frame: 'policy',
     normalizeFiction: false,
     attemptTimeoutMs: 90000,
     maxAttempts: 1,
-    // Jalur inject default: streaming langsung murni (latensi 0ms, tanpa menahan penalaran, kuota 1x); aktifkan probeGate: true manual jika butuh coba ulang paket pertama
+    // Jalur inject default streaming langsung murni (0ms delay, tidak menahan penalaran, kuota 1x); aktifkan probeGate: true manual bila butuh coba ulang paket pertama
     probeGate: false,
     probeRetry: 1,
     probeWaitMs: 15000,
-    // Perampingan otomatis sesi panjang: nonaktif secara default (0 = pertahankan konteks penuh; setel 24/40 manual bila diperlukan)
+    // Perampingan otomatis sesi panjang: nonaktif default (0=pertahankan konteks penuh; setel 24/40 manual bila diperlukan)
     maxHistoryTurns: 0,
-    // Pemetaan ulang model terarah opsional (mis. { "gemini-": "gemini-4-neon" }) dan model eskalasi saat paket pertama gagal
+    // Pemetaan ulang model opsional (mis. { "gemini-": "gemini-4-neon" }) dan model eskalasi paket pertama gagal
     modelMap: {},
     escalateModel: '',
   },
   hud: { port: 50101 },
   badge: { enabled: true },
-  // Sakelar watermark: default mati (hanya menyisakan lencana sudut kanan bawah tanpa memenuhi latar); setel true untuk mengembalikan watermark penuh
+  // Sakelar watermark: default nonaktif (hanya lencana sudut kanan bawah); setel true untuk watermark penuh
   watermark: { enabled: false },
   banner: { enabled: true },
   freeze: { enabled: true },
-  // Sakelar utama pemulihan otomatis hook: jika false, tidak melakukan "coba pulihkan sekali saat ditolak" (tiap putaran hanya menghubungi upstream sekali)
+  // Sakelar utama heal hook: false berarti tidak ada heal penolakan (1x upstream per giliran)
   healRetry: true,
   ensure: { settleMs: 180000 },
   hook: { stopBudget: 3 },
   rules: { maxBytes: 24576 },
 }
 
-/** Hanya lakukan deep merge pada plain object: array dan skalar diganti utuh.
- *  Pelajaran: `{...DEFAULTS, ...user}` adalah shallow merge; begitu konfigurasi pengguna menulis `divert: {port}`,
- *  nilai default `divert.upstream / apiUpstream` akan hilang seluruhnya -> proxy membentuk tiap permintaan menjadi
- *  `undefined/path` -> Invalid URL -> 502 -> inisialisasi akun gagal dan sesi login terputus. */
+/** Deep merge hanya untuk objek murni: array dan skalar diganti utuh.
+ *  Pelajaran: spread dangkal menimpa seluruh DEFAULTS.divert bila pengguna hanya menulis divert.port,
+ *  sehingga upstream/apiUpstream hilang → proksi membentuk URL tidak valid → 502 → gagal login. */
+
 function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v)
 }
@@ -77,10 +90,11 @@ export function mergeDeep(base, over) {
   return out
 }
 
-export function loadConfig() {
+export function loadConfig({ hostRoot = null } = {}) {
   const user = readJson(join(ROOT, 'agarmor.config.json'), {}) || {}
   const cfg = mergeDeep(DEFAULTS, user)
-  // Endpoint tidak boleh kosong: jika konfigurasi salah, kembali ke alamat resmi; lebih baik tidak dialihkan daripada kehilangan login
+  if (hostRoot) cfg.hostRootOverride = hostRoot
+  // Endpoint tidak boleh kosong: bila konfigurasi salah kembalikan alamat resmi agar tidak kehilangan login
   const d = cfg.divert || (cfg.divert = {})
   if (!d.upstream || !/^https?:\/\//.test(String(d.upstream))) d.upstream = DEFAULTS.divert.upstream
   if (!d.apiUpstream || !/^https?:\/\//.test(String(d.apiUpstream))) d.apiUpstream = DEFAULTS.divert.apiUpstream
@@ -93,7 +107,7 @@ export function loadConfig() {
 
   cfg.hostRoot = detectHost(cfg.hostRootOverride || null)
   if (!cfg.hostRoot) {
-    // Path statis tidak cocok -> deteksi empat tingkat (eksplisit / env / proses / path umum / registri)
+    // Path hardcode tidak cocok → deteksi empat tingkat (eksplisit/env/proses/path umum/registri)
     const found = findHostRoot({ explicit: cfg.hostRootOverride || '' })
     if (found.root) cfg.hostRoot = found.root
   }
@@ -104,18 +118,22 @@ export function loadConfig() {
 }
 
 export function detectHost(explicit = null) {
-  // Penunjukan eksplisit menjadi prioritas; sisanya diserahkan ke deteksi empat tingkat (proses -> path umum -> registri), path statis hanya cadangan
+  // Penunjukan eksplisit diutamakan; sisanya ke deteksi empat tingkat
   if (explicit) return existsSync(explicit) ? explicit : null
-  const marker = IS_MAC ? join('MacOS', 'Antigravity') : 'Antigravity.exe'
+  const markers = IS_MAC
+    ? [join('MacOS', 'Antigravity')]
+    : IS_LINUX
+      ? ['antigravity', 'Antigravity', join('resources', 'app.asar')]
+      : ['Antigravity.exe']
   for (const r of DEFAULTS.host.roots) {
-    if (r && existsSync(join(r, marker))) return r
+    if (r && markers.some((m) => existsSync(join(r, m)))) return r
   }
   return null
 }
 
 export { findHostRoot, describeMissing } from './hostfind.mjs'
 
-/** Membaca version dari package.json di dalam asar (langsung mengambil lewat offset header tanpa dependensi eksternal) */
+/** Baca version package.json dari asar (langsung lewat offset header, tanpa dependensi luar) */
 export function asarVersion(asarPath) {
   try {
     const buf = readFileSync(asarPath)

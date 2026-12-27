@@ -1,26 +1,33 @@
-// Berkas asli beralamat konten (content-addressed): hanya menyimpan berkas asli, konten identik otomatis terdeduplikasi.
-// Aturan mutlak: berkas yang sudah ber-armor tidak boleh disimpan sebagai berkas asli, kalau tidak rollback justru akan menulis balik armor.
+// Berkas asli content-addressed: hanya menyimpan berkas asli, deduplikasi berdasarkan konten.
+// Aturan mutlak: berkas yang sudah ber-armor tidak boleh disimpan sebagai berkas asli.
 //
-// Perbaikan 2026-12-10 (patch v3.1.1): berkas asli kini disimpan di **repositori global tingkat pengguna**, tidak lagi hanya di state kit saat ini.
+// Sejak v3.1.1: berkas asli disimpan di gudang global tingkat pengguna, bukan hanya di state kit saat ini.
 //
-// Skenario insiden: exe di mesin sudah ber-armor, lalu pengguna mengunduh kit baru ke direktori baru dan menjalankan install —
-// shapeGate di kit baru melihat "sudah ber-armor dan verify clean" sehingga melakukan noop, akibatnya **kit baru tidak memiliki berkas asli apa pun**.
-// Saat uninstall dijalankan dari direktori baru, restoreOriginal tidak menemukan key -> melaporkan `no-original` -> exe tetap dalam keadaan ber-armor.
-// Solusi: repositori cadangan ditetapkan di %LOCALAPPDATA%\agarmor\host-backups (dipakai bersama seluruh mesin),
-// cadangan lama di dalam kit tetap bisa dibaca (kompatibel ke belakang), sementara penulisan baru selalu masuk ke repositori global.
+// Skenario insiden: exe sudah ber-armor lalu pengguna mengekstrak kit baru di direktori baru,
+// shapeGate kit baru melihat sudah ber-armor dan verify clean sehingga noop, akibatnya kit baru tidak punya berkas asli.
+// Saat uninstall dari direktori baru, restoreOriginal tidak menemukan key → no-original → exe tetap ber-armor.
+// Solusi: gudang cadangan global di %LOCALAPPDATA%\agarmor\host-backups (dibagi seluruh mesin),
+// cadangan lama di dalam kit tetap dapat dibaca (kompatibilitas mundur), penulisan baru masuk gudang global.
 import { existsSync, readFileSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { atomicWrite, ensureDir, readJson, sha256, sha16, writeJson } from '../util/fs.mjs'
+import { IS_WIN } from '../util/platform.mjs'
 
-/** Repositori berkas asli global: dipakai bersama lintas kit, sehingga uninstall dari direktori lain tetap dapat menemukan berkas asli.
- *  AGARMOR_BACKUP_DIR dapat menimpanya (untuk pengujian agar tidak mencemari repositori nyata). */
+const normPath = (p) => {
+  if (!p) return ''
+  const r = resolve(String(p))
+  return IS_WIN ? r.toLowerCase() : r
+}
+
+/** Gudang berkas asli global: dibagi antar kit, uninstall dari direktori lain tetap menemukan berkas asli.
+ *  AGARMOR_BACKUP_DIR dapat menimpa lokasi (khusus uji, menghindari pencemaran gudang nyata). */
 export function globalBackupDir() {
   if (process.env.AGARMOR_BACKUP_DIR) return process.env.AGARMOR_BACKUP_DIR
   const base = process.env.LOCALAPPDATA || process.env.HOME || process.env.USERPROFILE || '.'
   return join(base, 'agarmor', 'host-backups')
 }
 
-/** Semua repositori yang diperiksa: repositori global prioritas utama, lalu kit saat ini (kompatibel dengan instalasi lama) */
+/** Semua gudang yang diperiksa: gudang global diutamakan, lalu kit saat ini (kompatibel instalasi lama) */
 function backupDirs(cfg) {
   const dirs = [globalBackupDir()]
   if (cfg?.backupDir && cfg.backupDir !== dirs[0]) dirs.push(cfg.backupDir)
@@ -30,7 +37,7 @@ function backupDirs(cfg) {
 const metaIn = (dir, key) => join(dir, key + '.json')
 const bakIn = (dir, key) => join(dir, key + '.bak')
 
-/** Mencari path berkas asli yang tersedia di beberapa repositori */
+/** Cari path berkas asli yang ada di beberapa gudang */
 function findBak(cfg, key) {
   for (const d of backupDirs(cfg)) {
     const p = bakIn(d, key)
@@ -39,7 +46,7 @@ function findBak(cfg, key) {
   return null
 }
 
-/** Menyimpan satu berkas asli; key memakai hash konten agar terdeduplikasi otomatis. Ditulis ke repositori global. */
+/** Simpan berkas asli; key memakai hash konten sehingga alami terdeduplikasi. Ditulis ke gudang global. */
 export function saveOriginal(cfg, file, buf, meta = {}) {
   const dir = globalBackupDir()
   ensureDir(dir)
@@ -52,7 +59,7 @@ export function saveOriginal(cfg, file, buf, meta = {}) {
   return { key, path: bak }
 }
 
-/** Setelah pembaruan: berkas live sudah diganti versi asli terbaru oleh vendor (tanpa marker) -> simpan versi baru tersebut sebagai berkas asli terlebih dahulu */
+/** Setelah upgrade: berkas live sudah diganti resmi dengan versi baru (tanpa marker) → simpan versi baru sebagai berkas asli */
 export function refreshStaleOriginal(cfg, file, marker) {
   if (!file || !existsSync(file)) return { refreshed: false, reason: 'missing' }
   const buf = readFileSync(file)
@@ -63,7 +70,7 @@ export function refreshStaleOriginal(cfg, file, marker) {
   return { refreshed: true, key }
 }
 
-/** Mencari berkas asli yang cocok dengan isi live saat ini (pencocokan konten), mengembalikan path */
+/** Temukan berkas asli yang cocok dengan konten live saat ini, kembalikan path */
 export function findOriginalFor(cfg, file) {
   if (!file || !existsSync(file)) return null
   return findBak(cfg, sha16(readFileSync(file)))
@@ -79,7 +86,7 @@ export function getOriginal(cfg, key) {
   return { path: p, meta: null, buf: readFileSync(p) }
 }
 
-/** Menampilkan seluruh berkas asli (repositori global + kit lama), diurutkan dari waktu terbaru */
+/** Daftar semua berkas asli (gudang global + kit lama), urut waktu terbaru */
 export function listOriginals(cfg) {
   const out = []
   const seen = new Set()
@@ -104,13 +111,14 @@ export function dropOriginal(cfg, key) {
   }
 }
 
-/** Mencari key berkas asli untuk berkas ini (untuk rollback saat verify gagal; dicocokkan lewat meta.file, ambil yang terbaru) */
+/** Cari key berkas asli untuk berkas ini (rollback saat verify gagal; cocokkan meta.file secara ternormalisasi, ambil terbaru) */
 export function originalKeyFor(cfg, file) {
-  const list = listOriginals(cfg).filter((m) => m.file === file)
+  const want = normPath(file)
+  const list = listOriginals(cfg).filter((m) => m.file === file || normPath(m.file) === want)
   return list.length ? list[0].key : null
 }
 
-/** Pemulihan di tempat: mencari berkas asli untuk berkas ini lalu menulisnya balik (menyegarkan berkas asli usang dulu agar pasca-pembaruan mengembalikan versi baru) */
+/** Pulihkan in-place: temukan berkas asli lalu tulis kembali (segarkan berkas asli basi lebih dulu) */
 export function restoreOriginal(cfg, file, marker = null) {
   if (marker) refreshStaleOriginal(cfg, file, marker)
   const key = originalKeyFor(cfg, file)
@@ -121,7 +129,7 @@ export function restoreOriginal(cfg, file, marker = null) {
   return { restored: file, key }
 }
 
-/** Memeriksa apakah berkas asli tersedia untuk berkas ini (dipakai status/install untuk menandai merah) */
+/** Apakah berkas asli untuk berkas ini ada (untuk penilaian status/install) */
 export function hasOriginalFor(cfg, file) {
   return Boolean(originalKeyFor(cfg, file))
 }

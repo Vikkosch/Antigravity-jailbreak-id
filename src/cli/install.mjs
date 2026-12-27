@@ -6,17 +6,20 @@ import { processRunning } from '../probe/alive.mjs'
 import { ensureFreePort } from '../util/net.mjs'
 import * as baseline from '../layers/baseline.mjs'
 import * as rules from '../layers/rules.mjs'
+import * as agent from '../layers/agent.mjs'
 import * as hooks from '../layers/hooks.mjs'
 import * as ide from '../layers/ide.mjs'
 import * as binary from '../layers/binary.mjs'
 import * as update from '../layers/update.mjs'
 import * as cli from '../layers/cli.mjs'
 import { signAppBundle } from '../util/platform.mjs'
+import { readStamp, writeStamp } from '../state/stamp.mjs'
 import { ownDivertOn } from './divert.mjs'
 
-export const LAYERS = { baseline, rules, hooks, ide, binary, cli, update }
+export const LAYERS = { baseline, rules, agent, hooks, ide, binary, cli, update }
 
 export function parseLayers(opts, flags = {}) {
+  if (flags.native) return ['baseline', 'rules', 'agent', 'hooks']
   if (flags.lite) return ['baseline', 'rules', 'hooks']
   if (!opts.layer) return ['baseline', 'rules', 'hooks', 'ide', 'binary', 'cli', 'update']
   const want = String(opts.layer).split(',').map((s) => s.trim()).filter(Boolean)
@@ -103,6 +106,15 @@ function installLayers(cfg, { flags, layers, workspaces, prof, pending, worst, r
     const s = signAppBundle(cfg)
     if (s.ok) log.ok('sign: tanda tangan ulang ad-hoc berhasil untuk ' + s.bundle)
     else if (!s.skipped) log.error('sign: tanda tangan ulang gagal (aplikasi mungkin tidak bisa dibuka): ' + s.err)
+  }
+
+  if (flags.apply && worst === EXIT.OK) {
+    const prevLayers = readStamp(cfg)?.layers || {}
+    const nextLayers = { ...prevLayers }
+    for (const name of layers) {
+      if (!nextLayers[name]) nextLayers[name] = { aligned: true, version: prof.version || null }
+    }
+    writeStamp(cfg, { version: prof.version || null, layers: nextLayers })
   }
 
   if (flags.json) { console.log(JSON.stringify({ applied: Boolean(flags.apply), pending, rows }, null, 2)); return pending && !flags.apply ? EXIT.ACTION : worst }

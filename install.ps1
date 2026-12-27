@@ -113,21 +113,46 @@ if ($LASTEXITCODE -ne 0) {
   Fail 'Proksi lokal gagal dijalankan; pengalihan telah dikembalikan.' 'Jalankan ulang pasang.cmd, atau jalankan copot.cmd dan periksa logs\divert.log.'
 }
 
-# 5.5) Daftarkan autostart Startup Windows agar proksi otomatis menyala setelah restart
+# 5.5) Pendaftaran autostart Windows (agar proksi otomatis menyala setelah restart)
+# Nama pintasan murni ASCII agar aman di Windows ber-locale non-China; jika WScript.Shell gagal, fallback ke HKCU\...\Run.
+$autoStartOk = $false
+$autoStartErr = ''
+$startProxyPs1 = Join-Path $Kit 'start-proxy.ps1'
+$psArgs = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $startProxyPs1 + '"'
 try {
   $startup = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup'
   if (Test-Path $startup) {
-    $lnk = Join-Path $startup 'Infinite-N-Antigravity-Proxy.lnk'
+    $legacyLnk = Join-Path $startup '无限N代-反重力-代理.lnk'
+    if (Test-Path $legacyLnk) { Remove-Item $legacyLnk -Force -ErrorAction SilentlyContinue }
+    $lnk = Join-Path $startup 'agarmor-divert.lnk'
     $sh = New-Object -ComObject WScript.Shell
     $s = $sh.CreateShortcut($lnk)
     $s.TargetPath = 'powershell.exe'
-    $s.Arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + (Join-Path $Kit 'start-proxy.ps1') + '"'
+    $s.Arguments = $psArgs
     $s.WorkingDirectory = $Kit
     $s.WindowStyle = 7
     $s.Save()
-    Write-Host '[*] Terdaftar di Startup Windows (proksi otomatis menyala setelah restart)' -ForegroundColor Cyan
+    if (Test-Path $lnk) {
+      $autoStartOk = $true
+      Write-Host '[*] Terdaftar autostart (pintasan folder Startup; proksi otomatis menyala setelah restart)' -ForegroundColor Cyan
+    }
   }
-} catch { Write-Host '[!] Gagal memasang pintasan Startup (tidak menghalangi pemakaian; jalankan perbaiki-proxy.cmd manual setelah restart)' -ForegroundColor Yellow }
+} catch { $autoStartErr = $_.Exception.Message }
+
+if (-not $autoStartOk) {
+  try {
+    $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+    if (-not (Test-Path $runKey)) { New-Item -Path $runKey -Force | Out-Null }
+    Set-ItemProperty -Path $runKey -Name 'AgArmorDivert' -Value ('powershell.exe ' + $psArgs)
+    $autoStartOk = $true
+    Write-Host '[*] Terdaftar autostart (fallback registry HKCU Run; proksi otomatis menyala setelah restart)' -ForegroundColor Cyan
+  } catch {
+    $autoStartErr = ($autoStartErr + '; ' + $_.Exception.Message).Trim('; ')
+  }
+}
+if (-not $autoStartOk) {
+  Write-Host ('[!] Autostart belum terpasang (tidak memengaruhi pemakaian; setelah restart jalankan perbaiki-proxy.cmd manual)' + $(if ($autoStartErr) { ': ' + $autoStartErr } else { '' })) -ForegroundColor Yellow
+}
 
 # 6) Jalankan Antigravity dan verifikasi akhir
 Write-Host ''

@@ -11,7 +11,7 @@ import { verifyBinary } from '../host/verify.mjs'
 import { shapeGate, OWN_MARKER_DEFAULT } from '../host/profile.mjs'
 import { saveOriginal, restoreOriginal, refreshStaleOriginal, getOriginal, originalKeyFor } from '../state/backups.mjs'
 import { clearStamp, writeStamp } from '../state/stamp.mjs'
-import { IS_MAC, adhocSignFile } from '../util/platform.mjs'
+import { IS_MAC, IS_WIN, adhocSignFile } from '../util/platform.mjs'
 export const BINARY_LAYER = true
 
 export function status(cfg, profile) {
@@ -34,9 +34,14 @@ export function status(cfg, profile) {
 export function stampCheck(exePath, { timeoutMs = 15000 } = {}) {
   let target = exePath
   let cleanupPath = null
-  if (IS_MAC) {
+  if (!IS_WIN) {
+    // atomicWrite menulis salinan tanpa bit eksekusi di macOS/Linux, tambahkan dulu (tmp ini akan di-rename ke host, pertahankan 755).
     try { chmodSync(exePath, 0o755) } catch {}
-    // Di macOS arm64, Mach-O yang tidak ditandatangani akan dihentikan kernel; uji dilakukan pada salinan sementara yang ditandatangani ad-hoc agar panjang byte berkas asli tetap identik.
+  }
+  if (IS_MAC) {
+    // Di arm64, Mach-O dengan tanda tangan tidak valid langsung dimatikan kernel; uji mandiri harus menjalankan salinan bertanda tangan;
+    // tetapi menandatangani tmp langsung akan mengubah panjang berkas dan melanggar invarian panjang-tetap, verify langsung rollback.
+    // Cara benar: tandatangani salinan sekali pakai untuk --stamp, tmp tetap tanpa tanda tangan dan panjang tetap, lalu bundle ditandatangani ulang codesign --deep.
     if (isMachO(exePath)) {
       cleanupPath = exePath + '.stamptest'
       try {
@@ -82,7 +87,7 @@ function swapInto(cfg, tmp, { force = false } = {}) {
 
 /** Penghentian paksa sisa pohon proses host (Windows / macOS) */
 function killHostTree() {
-  if (process.platform === 'darwin') {
+  if (!IS_WIN) {
     for (const n of ['Antigravity', 'language_server']) {
       try { execFileSync('pkill', ['-9', '-f', n], { stdio: 'ignore', timeout: 15000 }) } catch {}
     }
@@ -190,7 +195,11 @@ export function install(cfg, { apply = false, profile, force = false } = {}) {
   if (!v.clean) {
     log.error('binary: verify gagal — mengembalikan otomatis. ' + v.reasons.join(', '))
     const orig = origKey ? getOriginal(cfg, origKey) : null
-    if (orig) { atomicWrite(cfg.binaryPath, orig.buf); log.warn('binary: berhasil dikembalikan ke berkas asli') }
+    if (orig) {
+      atomicWrite(cfg.binaryPath, orig.buf)
+      if (!IS_WIN) { try { chmodSync(cfg.binaryPath, 0o755) } catch {} }
+      log.warn('binary: berhasil dikembalikan ke berkas asli')
+    }
     return { changed: true, reason: 'verify-failed', reasons: v.reasons }
   }
   writeStamp(cfg, { layers: { binary: { hash: sha256(out), version: profile.hostVersion } } })
@@ -203,7 +212,8 @@ export function rollback(cfg, profile) {
   const marker = profile?.binary?.marker || OWN_MARKER_DEFAULT
   const hit = restoreOriginal(cfg, cfg.binaryPath, marker)
   if (!hit) return { restored: false, reason: 'no-original' }
-  if (IS_MAC) { try { chmodSync(cfg.binaryPath, 0o755) } catch {} }
+  // restoreOriginal memakai atomicWrite: di macOS/Linux bit eksekusi hilang, kembalikan (re-sign bundle macOS dilakukan di lapisan CLI)
+  if (!IS_WIN) { try { chmodSync(cfg.binaryPath, 0o755) } catch {} }
   clearStamp(cfg)
   return { restored: true }
 }

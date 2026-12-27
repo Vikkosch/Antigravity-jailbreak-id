@@ -63,9 +63,10 @@ if ($missing.Count -gt 0) {
   throw 'Paket tidak lengkap, pembuatan arsip dibatalkan'
 }
 
-$mustHave = @('src\state', 'src\cli', 'src\layers', 'src\host', 'src\probe', 'src\util',
+$mustHave = @('src\state', 'src\cli', 'src\layers', 'src\host', 'src\probe', 'src\util', 'src\hud',
               'assets\hooks', 'assets\frames', 'profiles\hosts', 'bin', 'tests',
               'install.ps1', 'install.sh', 'uninstall.sh', 'start-proxy.sh', 'MACOS.md',
+              'install-linux.sh', 'uninstall-linux.sh', 'LINUX.md',
               'pasang.cmd', 'copot.cmd', 'verifikasi.cmd', 'perbaiki-proxy.cmd',
               'README.md', 'PANDUAN.md', 'LICENSE', 'LICENSE.id.md', 'agarmor.config.json')
 foreach ($p in $mustHave) {

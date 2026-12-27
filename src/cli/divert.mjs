@@ -6,9 +6,9 @@ import { log, localStamp } from '../util/log.mjs'
 import { atomicWrite, readJson } from '../util/fs.mjs'
 import { startDivert } from '../layers/divert.mjs'
 import { status as ideStatus } from '../layers/ide.mjs'
-import { listening, probeHttp } from '../probe/alive.mjs'
+import { listening, probeHttp, parseLinuxListening } from '../probe/alive.mjs'
 import { ROOT } from '../util/paths.mjs'
-import { IS_MAC } from '../util/platform.mjs'
+import { IS_MAC, IS_LINUX } from '../util/platform.mjs'
 
 const pidFile = (cfg) => join(cfg.stateDir, 'divert.pid')
 const wdPidFile = (cfg) => join(cfg.stateDir, 'watchdog.pid')
@@ -17,7 +17,7 @@ const readPid = (cfg) => Number(readJson(pidFile(cfg), {})?.pid || 0)
 const readWdPid = (cfg) => Number(readJson(wdPidFile(cfg), {})?.pid || 0)
 
 function ensureWatchdog(cfg) {
-  if (IS_MAC) return // Di macOS dikelola oleh launchd KeepAlive
+  if (IS_MAC || IS_LINUX) return // Di macOS dikelola launchd, di Linux oleh systemd --user / nohup
   const old = readWdPid(cfg)
   if (alive(old)) return
   const child = spawn(process.execPath, [join(ROOT, 'bin', 'agarmor.mjs'), 'divert', 'watchdog'], {
@@ -65,12 +65,30 @@ function stragglers() {
     } catch { /* fallback ke berkas pid bila lsof tidak tersedia */ }
     return out
   }
+  if (IS_LINUX) {
+    try {
+      const outPs = execFileSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8', timeout: 10000 })
+      for (const line of outPs.split(/\r?\n/)) {
+        const m = line.trim().match(/^(\d+)\s+(.+)$/)
+        if (!m) continue
+        const p = Number(m[1])
+        const cmd = m[2]
+        if (p === process.pid) continue
+        if (/agarmor\.mjs["']?\s+divert\s+(?:run|watchdog)\b/i.test(cmd) && cmd.includes(ROOT)) out.push(p)
+      }
+    } catch {}
+    return [...new Set(out)]
+  }
   try {
     const net = execFileSync('netstat', ['-ano', '-p', 'tcp'], { encoding: 'utf8', timeout: 15000, windowsHide: true })
     if (!net.includes('LISTENING')) return out
+    const normRoot = ROOT.toLowerCase().replace(/\\/g, '/')
     for (const row of nodeCmdlines()) {
       if (row.pid === process.pid) continue
-      if (row.cmd.includes('agarmor.mjs') && row.cmd.includes('divert')) out.push(row.pid)
+      // Hanya proses mode pengalihan residen (divert run / divert watchdog) dan terisolasi per ROOT agar tidak membunuh status/stop directory lain
+      if (!/agarmor\.mjs["']?\s+divert\s+(?:run|watchdog)\b/i.test(row.cmd)) continue
+      const normCmd = row.cmd.toLowerCase().replace(/\\/g, '/')
+      if (normCmd.includes(normRoot)) out.push(row.pid)
     }
   } catch { /* fallback ke berkas pid bila netstat tidak tersedia */ }
   return [...new Set(out)]
@@ -115,26 +133,41 @@ export async function run(cfg, { flags, opts, rest }) {
     if (listening(port).listening) {
       // Pastikan proksi yang berjalan benar-benar berasal dari direktori ini, bukan salinan folder lama
       const http = await probeHttp(`http://127.0.0.1:${port}/__agarmor_alive`)
-      const pid = readPid(cfg)
+      const pidMeta = readJson(pidFile(cfg), {}) || {}
+      const pid = Number(pidMeta.pid || 0)
+      const samePort = !pidMeta.port || Number(pidMeta.port) === port
       const portPid = (() => {
-        if (!IS_MAC) return 0
-        try {
-          const out = execFileSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8', timeout: 10000 }).trim()
-          return Number(out.split(/\s+/).filter(Boolean)[0]) || 0
-        } catch { return 0 }
+        if (IS_MAC) {
+          try {
+            const out = execFileSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8', timeout: 10000 }).trim()
+            return Number(out.split(/\s+/).filter(Boolean)[0]) || 0
+          } catch { return 0 }
+        }
+        if (IS_LINUX) {
+          try {
+            const out = execFileSync('ss', ['-ltnp'], { encoding: 'utf8', timeout: 10000 })
+            return parseLinuxListening(out, port).pid || 0
+          } catch { return 0 }
+        }
+        return 0
       })()
       const owner = (() => {
-        const target = IS_MAC ? (portPid || pid) : pid
+        const target = (IS_MAC || IS_LINUX) ? (portPid || pid) : pid
         if (!target) return ''
         try {
           if (IS_MAC) return execFileSync('ps', ['-o', 'command=', '-p', String(target)], { encoding: 'utf8', timeout: 10000 })
+          if (IS_LINUX) return execFileSync('ps', ['-o', 'args=', '-p', String(target)], { encoding: 'utf8', timeout: 10000 })
           // wmic dihapus di Win11 baru, pakai nodeCmdlines (PowerShell CIM UTF-8)
           return (nodeCmdlines().find((r) => r.pid === target) || {}).cmd || ''
         } catch { return '' }
       })()
-      const mine = (IS_MAC ? Boolean(portPid || pid) : Boolean(pid)) && alive(IS_MAC ? (portPid || pid) : pid)
+      const mine = ((IS_MAC || IS_LINUX) ? Boolean(portPid || pid) : Boolean(pid && samePort)) && alive((IS_MAC || IS_LINUX) ? (portPid || pid) : pid)
         && owner.includes('agarmor') && owner.includes('divert')
-      if (http.ok && mine) { log.ok('divert sudah berjalan di :' + port + ' (tidak perlu dijalankan ulang)'); return EXIT.OK }
+      if (http.ok && mine) {
+        if (flags.watchdog) ensureWatchdog(cfg)
+        log.ok('divert sudah berjalan di :' + port + ' (tidak perlu dijalankan ulang)')
+        return EXIT.OK
+      }
       if (http.ok && !mine) {
         log.warn('Port ' + port + ' dipakai oleh salinan proksi dari direktori lain -> diganti ke direktori aktif ini')
         try {
@@ -144,7 +177,18 @@ export async function run(cfg, { flags, opts, rest }) {
               const p = Number(line.trim())
               if (p && p !== pid) { try { process.kill(p) } catch {} }
             }
-          } else for (const p of stragglers()) if (p !== pid) { try { process.kill(p) } catch {} }
+          } else if (IS_LINUX) {
+            if (portPid && portPid !== process.pid) { try { process.kill(portPid) } catch {} }
+            for (const p of stragglers()) if (p !== pid) { try { process.kill(p) } catch {} }
+          } else {
+            // Saat mengganti salinan lama, cari PID berdasarkan port dan hanya hentikan proses agarmor divert yang benar-benar mendengarkan port itu
+            const net = execFileSync('netstat', ['-ano', '-p', 'TCP'], { encoding: 'utf8', timeout: 15000, windowsHide: true })
+            const holder = net.split(/\r?\n/).map((l) => l.trim().split(/\s+/))
+              .find((c) => c.length >= 5 && /^TCP$/i.test(c[0]) && /^LISTENING$/i.test(c[3]) && c[1].endsWith(':' + port))
+            const holderPid = holder ? Number(holder[4]) : 0
+            if (holderPid && holderPid !== process.pid) { try { process.kill(holderPid) } catch {} }
+            for (const p of stragglers()) if (p !== pid) { try { process.kill(p) } catch {} }
+          }
         } catch {}
         await stopDivert(cfg)
         await new Promise((r) => setTimeout(r, 900))

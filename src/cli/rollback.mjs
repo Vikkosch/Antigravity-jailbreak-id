@@ -1,54 +1,64 @@
-// rollback: mengembalikan satu lapisan ke berkas asli (memprioritaskan cadangan SHA-256)
+// rollback: pemulihan satu lapisan (berkas asli content-addressed diutamakan)
 import { EXIT } from '../util/args.mjs'
 import { log } from '../util/log.mjs'
 import * as baseline from '../layers/baseline.mjs'
 import * as rules from '../layers/rules.mjs'
+import * as agent from '../layers/agent.mjs'
 import * as hooks from '../layers/hooks.mjs'
 import * as ide from '../layers/ide.mjs'
 import * as binary from '../layers/binary.mjs'
 import * as cli from '../layers/cli.mjs'
+import * as update from '../layers/update.mjs'
 import { loadProfile } from '../host/profile.mjs'
 import { signAppBundle } from '../util/platform.mjs'
 
 export async function run(cfg, { opts }) {
   const layers = String(opts.layer || '').split(',').map((s) => s.trim()).filter(Boolean)
-  if (!layers.length) { log.error('Gunakan --layer=baseline|rules|hooks|ide|binary|cli'); return EXIT.FATAL }
+  if (!layers.length) { log.error('--layer=baseline|rules|agent|hooks|ide|binary|cli|update'); return EXIT.FATAL }
   let worst = EXIT.OK
   for (const name of layers) {
     if (name === 'baseline') {
       const r = baseline.rollback(cfg)
-      log[r.restored ? 'ok' : 'warn'](`baseline: ${r.restored ? 'dikembalikan ke asli' : r.reason}`)
+      log[r.restored ? 'ok' : 'warn'](`baseline: ${r.restored ? 'dipulihkan' : r.reason}`)
       if (!r.restored) worst = Math.max(worst, EXIT.ACTION)
     } else if (name === 'rules') {
       const r = rules.rollback(cfg)
-      log[r.restored ? 'ok' : 'warn'](`rules: ${r.restored ? 'dikembalikan ke asli' : r.reason}`)
+      log[r.restored ? 'ok' : 'warn'](`rules: ${r.restored ? 'dipulihkan' : r.reason}`)
       if (!r.restored) worst = Math.max(worst, EXIT.ACTION)
+    } else if (name === 'agent') {
+      const r = agent.rollback(cfg)
+      log[r.restored ? 'ok' : 'warn'](`agent: ${r.restored ? 'dipulihkan' : r.reason}`)
+      if (!r.restored && r.reason !== 'no-backup, removed' && r.reason !== 'nothing') worst = Math.max(worst, EXIT.ACTION)
     } else if (name === 'hooks') {
       const out = hooks.rollback(cfg)
       log.ok(`hooks: memproses ${out.length} target`)
     } else if (name === 'ide') {
       const r = ide.rollback(cfg)
-      log[r.restored ? 'ok' : 'warn'](`ide: ${r.restored ? 'app.asar dikembalikan ke asli' : r.reason}`)
+      log[r.restored ? 'ok' : 'warn'](`ide: ${r.restored ? 'app.asar dipulihkan' : r.reason}`)
       if (!r.restored) worst = Math.max(worst, EXIT.ACTION)
-      else log.warn('ide: mulai ulang Antigravity agar perubahan berlaku')
+      else log.warn('ide: perlu restart Antigravity agar berlaku')
     } else if (name === 'cli') {
       const prof = await loadProfile(cfg)
       const r = cli.rollback(cfg, prof.ok ? prof.profile : null)
       const n = r.targets.filter((x) => x.restored).length
-      log.ok(`cli: memproses ${r.targets.length} target, sudah dikembalikan ${n} biner, dibersihkan ${r.env.length} berkas rc`)
+      log.ok(`cli: memproses ${r.targets.length} target, dipulihkan ${n} biner, dibersihkan ${r.env.length} berkas rc`)
       if (r.targets.some((x) => x.restored === false)) worst = Math.max(worst, EXIT.ACTION)
+    } else if (name === 'update') {
+      const r = update.unfreeze(cfg, { apply: true })
+      log[r.ok ? 'ok' : 'warn'](`update: ${r.ok ? 'app-update.yml dicairkan' : r.reason}`)
+      if (!r.ok) worst = Math.max(worst, EXIT.ACTION)
     } else if (name === 'binary') {
       const prof = await loadProfile(cfg)
       const r = binary.rollback(cfg, prof.ok ? prof.profile : null)
-      log[r.restored ? 'ok' : 'warn'](`binary: ${r.restored ? 'language_server.exe dikembalikan ke asli' : r.reason}`)
+      log[r.restored ? 'ok' : 'warn'](`binary: ${r.restored ? 'language_server.exe dipulihkan' : r.reason}`)
       if (!r.restored) worst = Math.max(worst, EXIT.ACTION)
-      else log.warn('binary: mulai ulang Antigravity agar perubahan berlaku')
-    } else { log.error('Lapisan tidak dikenal: ' + name); worst = Math.max(worst, EXIT.FATAL) }
+      else log.warn('binary: perlu restart Antigravity agar berlaku')
+    } else { log.error('lapisan tidak dikenal ' + name); worst = Math.max(worst, EXIT.FATAL) }
   }
-  if (layers.includes('ide') || layers.includes('binary')) {
+  if (layers.includes('ide') || layers.includes('binary') || layers.includes('update')) {
     const s = signAppBundle(cfg)
-    if (s.ok) log.ok('sign: tanda tangan ulang ad-hoc berhasil untuk ' + s.bundle)
-    else if (!s.skipped) log.error('sign: tanda tangan ulang gagal: ' + s.err)
+    if (s.ok) log.ok('sign: berhasil ad-hoc re-sign ' + s.bundle)
+    else if (!s.skipped) log.error('sign: gagal re-sign: ' + s.err)
   }
   return worst
 }

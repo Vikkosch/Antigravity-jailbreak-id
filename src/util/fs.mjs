@@ -11,17 +11,20 @@ export const sha16 = (buf) => sha256(buf).slice(0, 16)
 
 export function ensureDir(p) { mkdirSync(p, { recursive: true }); return p }
 
-/** Penulisan atomik: berkas sementara + rename (di direktori yang sama untuk menghindari lintas volume) */
+let tmpSeq = 0
+const tmpPathFor = (p) => join(dirname(p), `.${process.pid}.${Date.now()}.${++tmpSeq}.tmp`)
+
+/** Penulisan atomik: berkas sementara + rename (direktori sama untuk menghindari lintas volume) */
 export function atomicWrite(p, data) {
   ensureDir(dirname(p))
-  const tmp = join(dirname(p), `.${process.pid}.${Date.now()}.tmp`)
+  const tmp = tmpPathFor(p)
   writeFileSync(tmp, data)
   try { renameSync(tmp, p) } catch (e) { try { rmSync(tmp, { force: true }) } catch {} ; throw e }
   return p
 }
 
 export function readText(p) { return readFileSync(p, 'utf8') }
-/** Set-Content di PS5.1 Windows menyertakan BOM; selalu hapus BOM pada JSON/teks terlebih dahulu */
+/** Di Windows PS5.1 Set-Content menambahkan BOM; JSON/teks selalu kupas BOM dulu */
 export const stripBom = (t) => String(t).replace(/^\uFEFF/, '')
 export function readJson(p, fallback = null) {
   try { return JSON.parse(stripBom(readFileSync(p, 'utf8'))) } catch { return fallback }
@@ -30,14 +33,14 @@ export function writeJson(p, obj) { return atomicWrite(p, JSON.stringify(obj, nu
 
 export function copyAtomic(src, dst) {
   ensureDir(dirname(dst))
-  const tmp = join(dirname(dst), `.${process.pid}.${Date.now()}.tmp`)
+  const tmp = tmpPathFor(dst)
   copyFileSync(src, tmp)
-  renameSync(tmp, dst)
+  try { renameSync(tmp, dst) } catch (e) { try { rmSync(tmp, { force: true }) } catch {} ; throw e }
   return dst
 }
 
 export const exists = (p) => existsSync(p)
 export const abs = (root, rel) => resolve(root, rel)
 
-/** Mengutip path yang mengandung spasi untuk tampilan perintah (perintah hook tidak boleh diberi tanda kutip, jadi hanya untuk tampilan) */
+/** Path dengan spasi untuk tampilan perintah (command hook tidak boleh diberi kutip) */
 export const q = (p) => (/\s/.test(p) ? `"${p}"` : p)

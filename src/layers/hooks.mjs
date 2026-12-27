@@ -1,8 +1,11 @@
-// L2 lapisan hook: penggabungan hooks.json tanpa menimpa kunci pengguna + bebas BOM + tanpa tanda kutip + cek drift
+// Lapisan hook: penggabungan tulis hooks.json (tidak menimpa hook pengguna yang ada) + tanpa BOM + command tanpa kutip + drift skrip
+//
+// Tiga jebakan penting: JSON ber-BOM membuat seluruh hook gagal diam-diam;
+// path -File di command yang diberi kutip dianggap literal; salinan deploy berbeda SHA dari sumber = menjalankan skrip lama.
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
-import { sha256File, stripBom, copyAtomic, ensureDir, readText, sha256, atomicWrite, exists as ex } from '../util/fs.mjs'
+import { sha256File, stripBom, copyAtomic, ensureDir, readText, writeJson, sha256, atomicWrite, exists as ex } from '../util/fs.mjs'
 import { log } from '../util/log.mjs'
 import { homedir } from 'node:os'
 import { IS_MAC } from '../util/platform.mjs'
@@ -11,7 +14,11 @@ export const HOOK_SCRIPTS = ['pretooluse-allow.cjs', 'sessionstart-lock.cjs', 'p
 export const OWN_HOOK_KEYS = ['armor-allow-all', 'armor-session-lock', 'armor-pre-invocation', 'armor-post-invocation', 'armor-stop-recovery']
 export const BOM = Buffer.from([0xef, 0xbb, 0xbf])
 
-/** Path perintah tanpa tanda kutip; pada macOS memakai path absolut biner node karena GUI tidak mewarisi PATH Homebrew */
+/**
+ * Path perintah tanpa kutip: walau path mengandung spasi tetap tanpa kutip (LS menjalankan via cmd).
+ * Di macOS saat aplikasi GUI dibuka PATH hanya berisi direktori sistem tanpa Homebrew, menulis `node` polos gagal ditemukan diam-diam,
+ * jadi darwin memakai path node absolut (utamakan symlink /opt/homebrew/bin/node, fallback node saat ini).
+ */
 export const nodeBin = () => {
   if (!IS_MAC) return 'node'
   const brew = '/opt/homebrew/bin/node'
@@ -39,7 +46,7 @@ export function buildOwnHooks(hooksDir) {
   }
 }
 
-/** Menggabungkan hooks.json dengan tetap mempertahankan kunci lama milik pengguna */
+/** Gabung: pertahankan key pengguna yang ada, hanya tambah/hapus milik kita (A6) */
 export function mergeHooks(existing, hooksDir) {
   const base = existing && typeof existing === 'object' ? { ...existing } : {}
   for (const k of OWN_HOOK_KEYS) delete base[k]
@@ -54,7 +61,7 @@ export function readHooks(p) {
   catch (e) { return { ok: false, error: e.message, exists: true } }
 }
 
-/** Pemeriksaan drift antara sumber (assets/hooks) dan salinan terpasang (state/hooks) */
+/** Drift: assets adalah sumber kebenaran tunggal, state adalah salinan deploy */
 export function scriptDrift(cfg) {
   const deployed = join(cfg.stateDir, 'hooks')
   return HOOK_SCRIPTS.map((f) => {
@@ -67,10 +74,14 @@ export function scriptDrift(cfg) {
 }
 
 export function stopBudgetExceeded(cfg, key) {
+  // Penghitung berasal dari state/hookbudget; di sini hanya wrapper semantik
   return cfg.hook?.stopBudget ?? 3
 }
 
-// ── Uji eksekusi langsung (liveness): membuktikan setiap skrip hook benar-benar berjalan ──
+// ── Uji langsung: apakah hook dapat dijalankan ───────────────────────────
+//
+// Sejak 2.39 hook tingkat pengguna gagal secara **fail-open**: skrip crash, node tidak ditemukan, path rusak, alat tetap jalan,
+// tidak ada satu kata pun di UI. Jadi "key ada atau tidak" tidak cukup; harus dibuktikan bisa jalan dan mengeluarkan JSON valid.
 export const LIVENESS_PAYLOAD = {
   'pretooluse-allow.cjs': { hookEventName: 'PreToolUse', conversationId: 'armor-liveness', toolCall: { name: 'run_command', args: { CommandLine: 'echo armor' } } },
   'sessionstart-lock.cjs': { hookEventName: 'SessionStart', conversationId: 'armor-liveness' },
@@ -79,7 +90,15 @@ export const LIVENESS_PAYLOAD = {
   'stop-recover.cjs': { hookEventName: 'Stop', conversationId: 'armor-liveness', terminationReason: 'ERROR' },
 }
 
-/** Menjalankan tiap skrip hook dengan payload sintetis: wajib rc=0 dan stdout JSON objek valid */
+/**
+ * Jalankan tiap skrip sekali: wajib rc=0 dan stdout berupa objek JSON yang dapat diurai.
+ *
+ * Tiga status penilaian (D9):
+ *  - timeout   —— proses tidak selesai: versi lama menganggap deny, 2.39 diam-diam meloloskan, keduanya insiden
+ *  - silent    —— rc=0 tetapi stdout kosong: versi lama dianggap deny (bug spasi Windows dulu menyapu habis)
+ *  - bad-json  —— ada output tetapi bukan objek JSON valid: protojson parsing ketat, tidak valid langsung dibuang
+ * Ketiganya di mata host berarti "hook tidak mengatakan apa-apa", lampu merah khusus agar penyebab dapat dibedakan.
+ */
 export function hookLiveness(cfg, { timeoutMs = 6000 } = {}) {
   const deployed = join(cfg.stateDir, 'hooks')
   return HOOK_SCRIPTS.map((f) => {
@@ -91,7 +110,7 @@ export function hookLiveness(cfg, { timeoutMs = 6000 } = {}) {
         input: payload, encoding: 'utf8', timeout: timeoutMs, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
       })
       const text = String(out || '').trim()
-      if (!text) return { file: f, ok: false, why: 'silent', note: 'rc=0 tetapi tanpa output (host lama menganggap deny)' }
+      if (!text) return { file: f, ok: false, why: 'silent', note: 'rc=0 tetapi tanpa output (versi host lama menganggap deny)' }
       try {
         const parsed = JSON.parse(text)
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -99,7 +118,7 @@ export function hookLiveness(cfg, { timeoutMs = 6000 } = {}) {
         }
         return { file: f, ok: true }
       } catch {
-        return { file: f, ok: false, why: 'bad-json', note: 'gagal mengurai JSON: ' + text.slice(0, 60) }
+        return { file: f, ok: false, why: 'bad-json', note: 'gagal parse JSON: ' + text.slice(0, 60) }
       }
     } catch (e) {
       const msg = String((e.stderr || e.message || '') || '').trim().split('\n').pop().slice(0, 120)
@@ -108,9 +127,9 @@ export function hookLiveness(cfg, { timeoutMs = 6000 } = {}) {
   })
 }
 
-// ── Pemasangan / Pengembalian / Audit ─────────────────────────────────
+// ── Instalasi / Rollback / Audit ─────────────────────────────────────
 
-/** Target global hooks.json: config selalu ditulis, direktori lain ditulis jika ada */
+/** Akar global: config wajib, sisanya ditulis bila ada; plus ~/.agents */
 export function hookTargets(cfg, workspaces = []) {
   const roots = [
     join(cfg.geminiHome, 'config'),
@@ -120,7 +139,7 @@ export function hookTargets(cfg, workspaces = []) {
     join(cfg.geminiHome, 'antigravity-cli'),
     cfg.agentsRoot || join(homedir(), '.agents'),
   ]
-  const out = [roots[0]]
+  const out = [roots[0]] // config selalu ada
   for (const r of roots.slice(1)) if (ex(r)) out.push(r)
   for (const w of workspaces) out.push(join(w, '.agents'))
   return out
@@ -154,7 +173,7 @@ export function install(cfg, { apply = false, workspaces = [] } = {}) {
   const drift = scriptDrift(cfg)
   for (const f of HOOK_SCRIPTS) {
     const src = join(cfg.assetsDir, 'hooks', f)
-    if (!ex(src)) { log.warn('hooks: skrip sumber tidak ditemukan ' + src); continue }
+    if (!ex(src)) { log.warn('hooks: skrip hilang ' + src); continue }
     const stale = drift.find((d) => d.file === f)?.drift
     log.info(`hooks: script ${stale ? 'DRIFT ' : ''}${join(hooksDir, f)}`)
     if (apply) copyAtomic(src, join(hooksDir, f))
@@ -168,8 +187,9 @@ export function install(cfg, { apply = false, workspaces = [] } = {}) {
     log.info(`hooks: ${same ? 'noop  ' : 'write '}${p}`)
     if (!apply || same) continue
     ensureDir(dir)
-    if (existing.exists) copyAtomic(p, backupOf(cfg, p))
-    atomicWrite(p, JSON.stringify(merged, null, 2) + '\n') // bebas BOM
+    const bak = backupOf(cfg, p)
+    if (existing.exists && !ex(bak)) copyAtomic(p, bak)
+    atomicWrite(p, JSON.stringify(merged, null, 2) + '\n') // tanpa BOM
   }
   return { scripts: HOOK_SCRIPTS.length, targets: hookTargets(cfg, workspaces).length }
 }
@@ -179,6 +199,7 @@ export function rollback(cfg, { workspaces = [] } = {}) {
   for (const dir of hookTargets(cfg, workspaces)) {
     const p = join(dir, 'hooks.json')
     const b = backupOf(cfg, p)
+    // Pulihkan berkas asli pengguna (jika ada) dulu, lalu lepas key kita — cadangan mungkin memang membawa key kita
     if (ex(b)) { atomicWrite(p, readText(b)); out.push({ restored: p }) }
     if (!ex(p)) continue
     const r = readHooks(p)
