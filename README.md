@@ -13,7 +13,7 @@
 <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20%7C%20macOS%20%7C%20Linux-blue" alt="platform">
 <img src="https://img.shields.io/badge/node-%3E%3D%2020-green" alt="node">
 <img src="https://img.shields.io/badge/host-Antigravity%202.42.0%2B-orange" alt="host">
-<img src="https://img.shields.io/badge/tests-370%2B-brightgreen" alt="tests">
+<img src="https://img.shields.io/badge/tests-270-brightgreen" alt="tests">
 <img src="https://img.shields.io/badge/bahasa-Indonesia%20%2B%20EN-red" alt="bahasa">
 <img src="https://img.shields.io/badge/open%20source-forever-success" alt="open source forever">
 <img src="https://img.shields.io/badge/lisensi-non--komersial-lightgrey" alt="lisensi">
@@ -237,15 +237,15 @@ Profil lama (`profiles/hosts/<ver>/`, `profiles/_carried/`) tetap utuh dan bisa 
 | `node bin/agarmor.mjs update unfreeze --apply` | Cairkan updater + hosts + ACL |
 | `node bin/agarmor.mjs doctor` | Cek lingkungan (Node, host, direktori, BOM) |
 | `node bin/agarmor.mjs selftest` | Uji mandiri paket (hook, mesiny, ARMOR) |
-| `npm test` | 197 test regresi otomatis |
+| `npm test` | 270 test regresi otomatis |
 
 ---
 
 ## Verifikasi Deterministik
 
-- `npm test`: **197 / 197 lulus** (`fail=0`, `skipped=0`)
+- `npm test`: **270 / 270 lulus** (`fail=0`, `skipped=0`)
 - `node bin/agarmor.mjs selftest`: **PASS**
-- Paket distribusi: `Antigravity-Armor-Break-v3.5.3-id.zip` (262 berkas, 13 `.ps1` UTF-8 BOM, smoke test lulus)
+- Paket distribusi: `Antigravity-Armor-Break-v3.6.0-id.zip` (287 berkas, 13 `.ps1` UTF-8 BOM, smoke test lulus)
 
 ---
 

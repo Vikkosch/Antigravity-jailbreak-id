@@ -1,6 +1,6 @@
-# Backup Terjemahan & Teks Penolakan — Infinite-N Antigravity Armor (v3.3.0-id / commit e2adc72)
+# Backup Terjemahan & Teks Penolakan — Infinite-N Antigravity Armor (v3.6.0-id / commit f8181bd)
 
-Catatan: Berkas ini adalah cadangan master, dapat dipanggil kapan saja. Terakhir disinkronkan 2026-12-22 dari keadaan `main` (`e2adc72`) yang telah lulus `npm test` 195/195 dan `selftest PASS`.
+Catatan: Berkas ini adalah cadangan master, dapat dipanggil kapan saja. Terakhir disinkronkan 2026-12-27 dari keadaan `main` (`f8181bd`, v3.6.0-id) yang telah lulus `npm test` 270/270 dan `selftest PASS`.
 
 ## 1. Jangkar 3 Baris Merek (Sekali per Sesi)
 
