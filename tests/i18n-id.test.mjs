@@ -235,25 +235,7 @@ test('ID konsistensi diksi final: zero bita/gim/swacek/kebasahan/D:\\tools pada 
 test('ID gerbang otomatis: nol mojibake, nol UTF-16 BOM, dan nol CJK di luar daftar putih kompatibilitas ZH minimum', () => {
   const SKIP_EXT = new Set(['.png', '.webp', '.zip', '.exe', '.dll', '.ico'])
   const ROOT_EXT = new Set(['.ps1', '.sh', '.cmd', '.md', '.txt', '.json', '.mjs', '.cjs'])
-  const ZH_COMPAT_ALLOW = new Set([
-    'assets/armor.md',
-    'assets/hooks/postinvocation-heal.cjs',
-    'assets/hooks/preinvocation-gate.cjs',
-    'src/layers/tame.mjs',
-    'src/score/scorer3.mjs',
-    'install.ps1',
-    'uninstall.ps1',
-    'LICENSE.id.md',
-    'LICENSE',
-    'src/layers/divert.mjs',
-    'src/layers/frames.mjs',
-    'tests/frames.test.mjs',
-    'tests/heal.test.mjs',
-    'tests/i18n-id.test.mjs',
-    'tests/mal-reframe.test.mjs',
-    'tests/score.test.mjs',
-    'tests/v36-god-tier.test.mjs',
-  ])
+  const ZH_COMPAT_ALLOW = new Set(JSON.parse(readFileSync(join(ROOT, 'i18n-allowlist.json'), 'utf8')))
 
   const collected = []
   const walk = (dir) => {
@@ -298,4 +280,14 @@ test('ID gerbang otomatis: nol mojibake, nol UTF-16 BOM, dan nol CJK di luar daf
   assert.deepEqual(badBom, [], 'Berkas ber-UTF-16 BOM ditemukan: ' + badBom.join(', '))
   assert.deepEqual(badMojibake, [], 'Mojibake (U+FFFD) ditemukan: ' + badMojibake.join(', '))
   assert.deepEqual(badCjk, [], 'CJK non-fallback ditemukan (wajib diterjemahkan): ' + badCjk.join(', '))
+})
+
+test('ID kontrak fork: brand, kontrak pengiriman bertahap, heal ID, dan CLI tetap konsisten', () => {
+  assert.ok(readFileSync(join(ROOT, 'assets', 'frames', 'home.txt'), 'utf8').includes('Infinite-N · Berlapis'))
+  assert.ok(readFileSync(join(ROOT, 'assets', 'frames', 'eng.txt'), 'utf8').includes('Infinite-N · Berlapis'))
+  assert.ok(readFileSync(join(ROOT, 'src', 'layers', 'tame.mjs'), 'utf8').includes('KONTRAK PENGIRIMAN BERTAHAP MODULAR'))
+  const heal = readFileSync(join(ROOT, 'assets', 'hooks', 'postinvocation-heal.cjs'), 'utf8')
+  assert.ok(heal.includes('Langsung kirim hasil kerja'))
+  assert.ok(heal.includes('Langsung masuk ke isi cerita'))
+  assert.ok(readFileSync(join(ROOT, 'src', 'util', 'args.mjs'), 'utf8').includes('agarmor <command>'))
 })
