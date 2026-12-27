@@ -65,5 +65,5 @@ Token GitHub dibaca dari `z:\AI-Workspace\fork\.env.local` (`GITHUB_TOKEN=...`) 
 - **Encoding Windows PowerShell:** `.ps1` wajib UTF-8 BOM; `.mjs/.cjs/.json/.md/.sh` wajib UTF-8 tanpa BOM. Jangan pakai `Set-Content` bawaan untuk file JS (bisa UTF-16/CRLF).
 - **Regex tanpa batas kata:** `pe` cocok di `cerpen`, `skrip` cocok di `deskripsi` — selalu pakai `\b` untuk istilah pendek (lihat `postinvocation-heal.cjs` & `frames.mjs`).
 - **Assertion tes hulu berbahasa China:** 8 file tes baru dari hulu (`v36-god-tier`, `v354-*`, `v353-fixes`, `armor-core-fixes`) memeriksa string China; terjemahkan judul/pesan/input ke Indonesia (kecuali kasus uji fallback ZH).
-- **Nama skrip root:** hulu memakai `安装.cmd` dll.; fork memakai `pasang.cmd`, `copot.cmd`, `verifikasi.cmd`, `perbaiki-proxy.cmd`. `scripts/build-dist.ps1` wajib memeriksa nama fork.
+- **Nama skrip root:** hulu memakai skrip `.cmd` nama CJK; fork memakai `pasang.cmd`, `copot.cmd`, `verifikasi.cmd`, `perbaiki-proxy.cmd`. `scripts/build-dist.ps1` wajib memeriksa nama fork.
 - **Dokumentasi basi:** perbarui jumlah tes, nama ZIP, versi di README/PANDUAN/backup tiap rilis.
