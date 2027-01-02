@@ -30,7 +30,7 @@ function Run-Node([string[]]$NodeArgs) {
 
 Write-Host '==============================================' -ForegroundColor Green
 Write-Host '  无限N代-反重力 · 一键升级' -ForegroundColor Green
-Write-Host '  项目来源：O站 https://openorigin.link/' -ForegroundColor DarkGreen
+Write-Host '  Sumber proyek: O-Station https://openorigin.link/' -ForegroundColor DarkGreen
 Write-Host '==============================================' -ForegroundColor Green
 Write-Host ''
 

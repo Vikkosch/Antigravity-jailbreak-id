@@ -1,9 +1,9 @@
-// 更新器冻结：把 app-update.yml 指到 127.0.0.1:1，让自动更新装不上，装甲就不会被版本升级冲掉
+// Pembekuan pembaru otomatis: arahkan app-update.yml ke 127.0.0.1:1 agar auto-update gagal dan armor tidak tertimpa upgrade
 //
-// 三条来自参考包的血泪教训，全部保留：
-//  1) PRISTINE 只建一次 —— 二次冻结时 yml 已是冻结态，再备份就把冻结态当出厂，解冻永远解不开
-//  2) 写前先去只读（上次冻结自己加的锁）
-//  3) 写完回读校验，假冻结立刻报
+// Tiga prinsip keamanan yang wajib dipertahankan:
+//  1) PRISTINE hanya dibuat sekali — pembekuan kedua saat yml sudah beku tidak boleh menimpa berkas asli
+//  2) Lepaskan atribut read-only sebelum menulis
+//  3) Baca balik setelah menulis untuk memastikan pembekuan tersimpan
 import { cpSync, existsSync, rmSync, unlinkSync, chmodSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
@@ -27,7 +27,7 @@ export function reconstructOfficialPristine(text) {
   return FROZEN_RE.test(restored) ? null : restored
 }
 
-/** app-update.yml：Windows 在 resources/ 下，macOS 在 Resources/ 下；两种大小写都探 */
+/** app-update.yml: Windows di resources/, macOS di Resources/; kedua kapitalisasi diperiksa */
 export const ymlPath = (cfg) => {
   const cands = IS_MAC
     ? [join(cfg.hostRoot || '', 'Resources', 'app-update.yml'), join(cfg.hostRoot || '', 'resources', 'app-update.yml')]
@@ -35,7 +35,7 @@ export const ymlPath = (cfg) => {
   return cands.find((p) => existsSync(p)) || cands[0]
 }
 const pristinePath = (cfg) => join(cfg.stateDir, 'update-freeze-PRISTINE', 'app-update.yml.orig')
-/** 用户级全局快照：跨版本解压新目录安装/卸载时仍能找回该宿主的出厂 app-update.yml */
+/** Snapshot global tingkat pengguna: tetap menemukan app-update.yml asli pabrik lintas direktori instalasi/uninstall */
 export const globalPristinePath = (cfg) => join(
   globalBackupDir(),
   'update-pristine',
@@ -78,7 +78,7 @@ function setReadonly(p, ro) {
     try { chmodSync(p, ro ? 0o444 : 0o644); return true } catch { return false }
   }
   try {
-    // Windows: 用一遍属性切换（node 没有 chmod 只读语义，只能靠 attrib）
+    // Windows: pakai atribut toggling via attrib (node tidak punya chmod readonly)
     execFileSync('attrib', [ro ? '+R' : '-R', p], { stdio: 'ignore', windowsHide: true })
     return true
   } catch { return false }
@@ -86,13 +86,13 @@ function setReadonly(p, ro) {
 
 export function freeze(cfg, { apply = false, withHosts = false, withAcl = false } = {}) {
   const p = ymlPath(cfg)
-  if (!existsSync(p)) { log.error('update: app-update.yml 不存在'); return { ok: false, reason: 'yml-missing' } }
+  if (!existsSync(p)) { log.error('update: app-update.yml tidak ditemukan'); return { ok: false, reason: 'yml-missing' } }
 
   if (apply) setReadonly(p, false)
   const orig = readText(p)
   const alreadyFrozen = FROZEN_RE.test(orig)
 
-  // PRISTINE：只在「未冻结态」且还没有快照时建立，一旦建立永不覆盖；同时写入用户级全局库供跨目录升级复用
+  // PRISTINE: hanya dibuat saat belum beku dan belum ada snapshot; tidak pernah ditimpa; ditulis ke gudang global untuk lintas direktori
   const pr = pristinePath(cfg)
   const gpr = globalPristinePath(cfg)
   const found = findPristine(cfg)
@@ -111,7 +111,7 @@ export function freeze(cfg, { apply = false, withHosts = false, withAcl = false 
         missingPristine = true
       }
     } else {
-      log.info('update: 建立出厂快照 ' + pr)
+      log.info('update: membuat snapshot asli pabrik ' + pr)
       if (apply) {
         copyAtomic(p, pr)
         try { copyAtomic(p, gpr) } catch {}
@@ -120,25 +120,25 @@ export function freeze(cfg, { apply = false, withHosts = false, withAcl = false 
   } else {
     if (apply && !existsSync(pr)) { try { copyAtomic(found, pr) } catch {} }
     if (apply && !existsSync(gpr)) { try { copyAtomic(found, gpr) } catch {} }
-    log.info('update: 出厂快照已存在（解冻权威源不变）')
+    log.info('update: snapshot asli pabrik sudah ada (sumber pencairan tetap terjaga)')
   }
 
   const next = orig.replace(/^url:.*$/m, 'url: ' + FROZEN_URL)
   const finalText = next === orig && !/^url:/m.test(orig) ? orig.trimEnd() + '\nurl: ' + FROZEN_URL + '\n' : next
-  log.info('update: 冻结目标 url=' + FROZEN_URL)
+  log.info('update: target pembekuan url=' + FROZEN_URL)
   if (!apply) return missingPristine ? { ok: false, reason: 'missing-pristine', planned: true } : { ok: true, planned: true }
 
   atomicWrite(p, finalText)
   const back = readText(p)
-  if (!FROZEN_RE.test(back)) { log.error('update: 回读校验失败（可能被占用/还原）'); return { ok: false, reason: 'readback-failed' } }
-  log.ok('update: 回读校验通过')
+  if (!FROZEN_RE.test(back)) { log.error('update: verifikasi baca balik gagal (mungkin terpakai/dipulihkan)'); return { ok: false, reason: 'readback-failed' } }
+  log.ok('update: verifikasi baca balik lulus')
   setReadonly(p, true)
 
-  // pending 安装包挪走，防下次静默安装
+  // Pindahkan paket pending agar tidak terpasang diam-diam berikutnya
   const pend = pendingDir(cfg)
   if (existsSync(pend)) {
     const dst = join(cfg.stateDir, 'update-freeze-pending', String(Date.now()))
-    try { copyAtomicDir(pend, dst); rmSync(pend, { recursive: true, force: true }); log.ok('update: pending 已挪走 -> ' + dst) } catch (e) { log.warn('update: pending 挪走失败 ' + e.message) }
+    try { copyAtomicDir(pend, dst); rmSync(pend, { recursive: true, force: true }); log.ok('update: pending dipindahkan -> ' + dst) } catch (e) { log.warn('update: gagal memindahkan pending ' + e.message) }
   }
 
   if (withHosts) blockUpdateHost({ apply })
@@ -146,57 +146,57 @@ export function freeze(cfg, { apply = false, withHosts = false, withAcl = false 
   return missingPristine ? { ok: false, frozen: true, reason: 'missing-pristine' } : { ok: true, frozen: true }
 }
 
-/** 可选加固：hosts 里把更新域指到 127.0.0.1（需要管理员，非管理员只提示） */
+/** Penguatan opsional: arahkan domain update di hosts ke 127.0.0.1 (perlu admin, non-admin hanya peringatan) */
 export function blockUpdateHost({ apply = false } = {}) {
   const hosts = hostsPath()
-  if (!existsSync(hosts)) { log.warn('update: hosts 不存在，跳过'); return { ok: false, reason: 'no-hosts' } }
+  if (!existsSync(hosts)) { log.warn('update: hosts tidak ditemukan, dilewati'); return { ok: false, reason: 'no-hosts' } }
   const cur = readText(hosts)
-  if (cur.includes(UPDATE_DOMAIN)) { log.info('update: hosts 已有拦截（幂等）'); return { ok: true, already: true } }
-  if (!apply) { log.info('update: 待写 hosts -> 127.0.0.1 ' + UPDATE_DOMAIN); return { ok: true, planned: true } }
+  if (cur.includes(UPDATE_DOMAIN)) { log.info('update: hosts sudah memblokir (idempoten)'); return { ok: true, already: true } }
+  if (!apply) { log.info('update: siap menulis hosts -> 127.0.0.1 ' + UPDATE_DOMAIN); return { ok: true, planned: true } }
   try {
     atomicWrite(hosts, cur.trimEnd() + '\n127.0.0.1 ' + UPDATE_DOMAIN + ' ' + HOSTS_MARK + '\n')
-    log.ok('update: hosts 已拦截更新域')
+    log.ok('update: hosts memblokir domain update')
     return { ok: true, changed: true }
   } catch (e) {
-    log.warn('update: hosts 写入失败（多半非管理员）' + e.message)
+    log.warn('update: gagal menulis hosts (kemungkinan bukan admin) ' + e.message)
     return { ok: false, reason: 'hosts-denied' }
   }
 }
 
-/** 解冻时把我们加的那行 hosts 摘掉（只摘带标记的行） */
+/** Saat mencairkan, hapus baris hosts yang kita tambahkan (hanya baris bertanda) */
 export function unblockUpdateHost({ apply = false } = {}) {
   const hosts = hostsPath()
   if (!existsSync(hosts)) return { ok: false, reason: 'no-hosts' }
   const cur = readText(hosts)
   if (!cur.includes(HOSTS_MARK)) return { ok: true, already: true }
-  if (!apply) { log.info('update: 待摘 hosts 拦截行'); return { ok: true, planned: true } }
+  if (!apply) { log.info('update: siap menghapus baris blokir hosts'); return { ok: true, planned: true } }
   try {
     const next = cur.split(/\r?\n/).filter((l) => !l.includes(HOSTS_MARK)).join('\n').trimEnd() + '\n'
     atomicWrite(hosts, next)
-    log.ok('update: hosts 拦截行已摘')
+    log.ok('update: baris blokir hosts dihapus')
     return { ok: true, changed: true }
-  } catch (e) { log.warn('update: hosts 摘除失败 ' + e.message); return { ok: false, reason: 'hosts-denied' } }
+  } catch (e) { log.warn('update: gagal menghapus baris hosts ' + e.message); return { ok: false, reason: 'hosts-denied' } }
 }
 
-/** 可选加固：ACL 拒写（需要管理员），解冻时摘掉
+/** Penguatan opsional: ACL tolak tulis (perlu admin), dicabut saat cair
  *
- * 只拒「写数据 / 追加」两项，**不能拒整个 (W)**：W 里含 Synchronize，
- * 被拒之后 Node 用 readFileSync 打开会直接 EPERM（PowerShell 反而能读，很容易以为没事）。 */
+ * Hanya tolak WriteData / AppendData, jangan tolak seluruh (W) karena berisi Synchronize,
+ * bila ditolak Node readFileSync akan EPERM. */
 function denyWrite(file, { apply = false } = {}) {
-  if (!IS_WIN) return // icacls 是 Windows ACL 语义，macOS 不做这层加固
+  if (!IS_WIN) return // icacls hanya semantik ACL Windows, macOS tidak memakai lapisan ini
   const user = process.env.USERNAME || ''
-  if (!apply) { log.info('update: 待加 ACL 拒写 ' + file); return }
+  if (!apply) { log.info('update: siap menambah ACL tolak tulis ' + file); return }
   try {
     execFileSync('icacls', [file, '/deny', user + ':(WD)'], { stdio: 'ignore', windowsHide: true })
     execFileSync('icacls', [file, '/deny', user + ':(AD)'], { stdio: 'ignore', windowsHide: true })
-    log.ok('update: 已加 ACL 拒写（' + user + '，仅写/追加）')
-  } catch (e) { log.warn('update: ACL 拒写失败（多半非管理员）' + e.message) }
+    log.ok('update: ACL tolak tulis ditambahkan (' + user + ', hanya tulis/append)')
+  } catch (e) { log.warn('update: gagal ACL tolak tulis (kemungkinan bukan admin) ' + e.message) }
 }
 
 function allowWrite(file) {
   if (!IS_WIN) return
   const user = process.env.USERNAME || ''
-  try { execFileSync('icacls', [file, '/remove:d', user], { stdio: 'ignore', windowsHide: true }); log.ok('update: 已摘 ACL 拒写') } catch { /* 本来就没有 */ }
+  try { execFileSync('icacls', [file, '/remove:d', user], { stdio: 'ignore', windowsHide: true }); log.ok('update: ACL tolak tulis dicabut') } catch { /* memang tidak ada */ }
 }
 
 export function unfreeze(cfg, { apply = false } = {}) {
@@ -213,10 +213,10 @@ export function unfreeze(cfg, { apply = false } = {}) {
       unblockUpdateHost({ apply })
       atomicWrite(p, rebuilt)
       try { atomicWrite(pristinePath(cfg), rebuilt); atomicWrite(globalPristinePath(cfg), rebuilt) } catch {}
-      log.ok('update: 已解冻')
+      log.ok('update: pembaru berhasil dicairkan')
       return { ok: true, frozen: false, reconstructed: true }
     }
-    // 即使缺少出厂快照，也必须清掉只读/ACL/hosts 锁，避免卸载后残留不可写锁
+    // Walau tanpa snapshot asli, tetap bersihkan kunci read-only/ACL/hosts agar tidak tertinggal kunci tak-tertulis
     if (apply && existsSync(p)) {
       setReadonly(p, false)
       allowWrite(p)
@@ -224,15 +224,15 @@ export function unfreeze(cfg, { apply = false } = {}) {
     }
     return { ok: false, reason: 'no-pristine' }
   }
-  log.info('update: 解冻 -> 还原出厂原文')
+  log.info('update: cair -> pulihkan berkas asli pabrik')
   if (!apply) return { ok: true, planned: true }
   setReadonly(p, false)
   allowWrite(p)
   unblockUpdateHost({ apply })
   copyAtomic(pr, p)
   const back = readText(p)
-  if (FROZEN_RE.test(back)) { log.error('update: 还原后仍是冻结态（pristine 可能记错了）'); return { ok: false, reason: 'still-frozen' } }
-  log.ok('update: 已解冻')
+  if (FROZEN_RE.test(back)) { log.error('update: masih berstatus beku setelah dipulihkan (snapshot pristine mungkin salah)'); return { ok: false, reason: 'still-frozen' } }
+  log.ok('update: pembaru berhasil dicairkan')
   return { ok: true, frozen: false }
 }
 

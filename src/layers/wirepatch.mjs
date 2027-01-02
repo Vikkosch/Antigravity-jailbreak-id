@@ -135,7 +135,7 @@ export function patchJudgeText(text, profile) {
   let out = String(text)
   let hits = 0
 
-  // 趟 A：块替换 + 句级替换
+  // Tahap A：块替换 + 句级替换
   if (profile.blockReplacement) {
     const r = replaceSpan(out, profile.blockReplacement.startAnchor, profile.blockReplacement.endAnchor, profile.blockReplacement.replacement)
     out = r.text; hits += r.hits
@@ -152,14 +152,14 @@ export function patchJudgeText(text, profile) {
       hits++
     }
   }
-  // 趟 B：固定串替换
+  // Tahap B：固定串替换
   for (const p of profile.fixedPatches || []) {
     if (p?.probe && out.includes(p.probe)) {
       out = out.split(p.probe).join(p.repl)
       hits++
     }
   }
-  // 趟 C：行级替换
+  // Tahap C：行级替换
   for (const p of profile.linePatches || []) {
     if (!p?.probe) continue
     const r = applyLinePatch(out, p.probe, p.repl)

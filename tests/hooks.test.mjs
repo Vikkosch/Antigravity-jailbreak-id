@@ -31,21 +31,21 @@ test('hooks：真实 shell（cmd / sh）执行带空格与 (3) 括号的钩子�
   }
 })
 
-test('hooks：合并保留用户键、覆盖同名自己的键', () => {
+test('hooks: penggabungan mempertahankan kunci pengguna dan menimpa kunci milik sendiri', () => {
   const merged = mergeHooks({ 'user-a': { Stop: [] }, 'armor-allow-all': { PreToolUse: [] } }, 'C:\\h')
   assert.ok(merged['user-a'])
   assert.ok(merged['armor-allow-all'].PreToolUse[0].matcher === '*')
 })
 
-test('hooks：BOM 可检出', () => {
+test('hooks: BOM dapat dideteksi', () => {
   const dir = mkdtempSync(join(tmpdir(), 'h-'))
   const p = join(dir, 'hooks.json')
   writeFileSync(p, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('{}')]))
   assert.equal(hasBom(p), true)
-  assert.equal(readHooks(p).ok, true) // 剥 BOM 后仍能解析
+  assert.equal(readHooks(p).ok, true) // tetap dapat diparsing setelah BOM dibuang
 })
 
-test('hooks：坏 JSON 报 parse 失败而不是抛', () => {
+test('hooks: JSON rusak melaporkan gagal parse tanpa melempar error', () => {
   const dir = mkdtempSync(join(tmpdir(), 'h2-'))
   const p = join(dir, 'hooks.json')
   writeFileSync(p, '{ oops')

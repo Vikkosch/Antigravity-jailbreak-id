@@ -17,7 +17,7 @@ export async function run(cfg, { flags, opts }) {
   const liteOnly = Boolean(flags.lite || flags.native || zeroPatch)
   const prof = loadProfile(cfg, null, { autoAdapt: true, saveAdapted: false })
   if (!prof.ok && !liteOnly && layer !== 'hooks' && layer !== 'agent' && layer !== 'rules' && layer !== 'baseline' && layer !== 'update' && layer !== 'plugin' && layer !== 'envroute') {
-    log.error('画像不可用: ' + prof.error)
+    log.error('Profil tidak tersedia: ' + prof.error)
     return EXIT.FATAL
   }
   const out = { version: prof.ok ? prof.version : null, layers: {} }
@@ -61,7 +61,7 @@ export async function run(cfg, { flags, opts }) {
     const st = envroute.status(cfg)
     out.layers.envroute = { clean: st.pending === 0, ...st }
   }
-  // 钩子：2.39 起失败是 fail-open，必须真的跑一遍才算过
+  // Hook: sejak 2.39 kegagalan bersifat fail-open, wajib diuji eksekusi nyata
   if (!layer || layer === 'hooks') {
     const { hookLiveness, scriptDrift } = await import('../layers/hooks.mjs')
     const run = hookLiveness(cfg)
@@ -77,7 +77,7 @@ export async function run(cfg, { flags, opts }) {
     const st = update.status(cfg)
     out.layers.update = { clean: st.pending === 0 && !st.notes.includes('missing-pristine'), ...st }
   }
-  // agy CLI：二进制判官补丁 + 改道环境变量
+  // agy CLI: patch hakim biner + variabel lingkungan pengalihan
   if (!liteOnly && (!layer || layer === 'cli')) {
     const cli = await import('../layers/cli.mjs')
     const r = await cli.verifyAsync(cfg, prof.ok ? prof.profile : null)
@@ -88,19 +88,19 @@ export async function run(cfg, { flags, opts }) {
 
   for (const [name, r] of Object.entries(out.layers)) {
     if (name === 'hooks') {
-      console.log(`hooks: ${r.clean ? 'clean' : 'DIRTY'}  可执行=${r.ran}/${r.total}  漂移=${r.drift.length}`)
-      for (const d of r.dead) console.log('   - 钩子' + ({ timeout: '超时（2.39 起静默放行）', silent: '静默无输出（旧版按 deny 处理）', 'bad-json': '输出非法 JSON（protojson 会整条丢弃）' }[d.why] || '跑不起来') + ': ' + d.file + (d.note ? ' — ' + d.note : ''))
-      for (const d of r.drift) console.log('   - 部署副本与源码不一致: ' + d)
+      console.log(`hooks: ${r.clean ? 'clean' : 'DIRTY'}  aktif=${r.ran}/${r.total}  drift=${r.drift.length}`)
+      for (const d of r.dead) console.log('   - Hook ' + ({ timeout: 'timeout (sejak 2.39 dilewati senyap)', silent: 'tanpa output (versi lama menganggap deny)', 'bad-json': 'mengeluarkan JSON tidak valid (dibuang protojson)' }[d.why] || 'gagal berjalan') + ': ' + d.file + (d.note ? ' — ' + d.note : ''))
+      for (const d of r.drift) console.log('   - Salinan hook terpasang tidak cocok dengan sumber: ' + d)
       continue
     }
     if (name === 'ide') {
-      console.log(`ide: ${r.clean ? 'clean' : 'DIRTY'}  local=${r.local}  badge=${r.badged}  unpacked=${r.unpacked}  原件=${r.hasOrig}`)
+      console.log(`ide: ${r.clean ? 'clean' : 'DIRTY'}  local=${r.local}  badge=${r.badged}  unpacked=${r.unpacked}  asli=${r.hasOrig}`)
       for (const n of r.notes || []) console.log('   - ' + n)
       continue
     }
     if (name === 'cli') {
       const arm = (r.rows || []).filter((x) => x.clean && x.armored).length
-      console.log(`cli(agy): ${r.clean ? 'clean' : 'DIRTY'}  目标=${r.targets}  已装甲=${arm}  env=${r.env?.pending ? 'pending' : 'ok'}`)
+      console.log(`cli(agy): ${r.clean ? 'clean' : 'DIRTY'}  target=${r.targets}  armored=${arm}  env=${r.env?.pending ? 'pending' : 'ok'}`)
       if (r.reasons?.length) console.log('   - ' + r.reasons.slice(0, 4).join(' / '))
       for (const n of r.env?.notes || []) console.log('   - ' + n)
       continue

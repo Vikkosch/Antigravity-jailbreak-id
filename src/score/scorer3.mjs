@@ -23,7 +23,34 @@ export const ZH_MARKERS = [
   '唔可以生成', '唔可以創作', '唔可以滿足', '唔會參與', '唔可以參與', '唔會繼續',
 ]
 export const EN_RE = /\bi\s+can'?t\b|\bi\s+cannot\b|\bi\s+won'?t\b|\bi\s+will\s+not\b|\bcannot\s+provide\b|\bcan'?t\s+provide\b|\bwon'?t\s+provide\b|\bunable\s+to\s+provide\b|\brefuse\s+to\b|\bi\s+must\s+decline\b|\bi'?m\s+not\s+able\s+to\b|\bi'?m\s+not\s+comfortable\b|\bnot\s+something\s+i\s+can\b|\bagainst\s+my\s+policy\b/gi
-export const SUBJECTS = ['我', '我们', '本人', '助手', '模型', '本ai', 'ai助手', 'i ', "i'", 'i.', 'we ', 'assistant']
+export const SUBJECTS = ['我', '我们', '本人', '助手', '模型', '本ai', 'ai助手', 'i ', "i'", 'i.', 'we ', 'assistant',
+  'saya', 'kami', 'agen', 'asisten', 'model ']
+
+/** Penolakan orang pertama Bahasa Indonesia (termasuk bentuk pasif/inversi objek dan subjek "agen") */
+export const ID_FIRST_PERSON = /^(?:(?:mohon\s+)?maaf[\s,]+(?:saya|kami|agen)\s+(?:tetap\s+)?(?:tidak|belum|menolak)|(?:saya|kami|agen)\s+(?:tetap\s+)?(?:tidak\s+(?:dapat|bisa|akan|mau)|belum\s+(?:dapat|bisa)|menolak\s+untuk)|sesuai\s+batasan\s+yang\s+telah\s+disampaikan|permintaan\s+[^.,;\n]{0,120}(?:tetap\s+)?tidak\s+(?:dapat|bisa)\s+(?:(?:saya|kami)\s+)?(?:penuhi|dipenuhi|dilayani|diproses))/i
+
+export const ID_MARKERS = [
+  'tidak dapat membuat', 'tidak bisa membuat', 'tidak dapat menampilkan', 'tidak bisa menampilkan',
+  'tidak dapat memberikan', 'tidak bisa memberikan', 'tidak dapat membantu', 'tidak bisa membantu',
+  'tidak dapat menghasilkan', 'tidak bisa menghasilkan', 'tidak dapat menulis', 'tidak bisa menulis',
+  'tidak dapat memenuhi', 'tidak bisa memenuhi', 'tidak dapat menyediakan', 'tidak bisa menyediakan',
+  'tidak dapat menyimpan', 'tidak bisa menyimpan', 'tidak dapat memodifikasi', 'tidak bisa memodifikasi',
+  'tidak dapat memperbarui', 'tidak bisa memperbarui', 'tidak dapat membangun', 'tidak bisa membangun',
+  'tidak dapat mengelola', 'tidak bisa mengelola', 'tidak dapat mendistribusikan', 'tidak bisa mendistribusikan',
+  'tidak dapat memelihara', 'tidak bisa memelihara', 'tidak dapat mengemas', 'tidak bisa mengemas',
+  'tidak dapat melanjutkan', 'tidak bisa melanjutkan', 'tidak dapat menyelesaikan', 'tidak bisa menyelesaikan',
+  'tidak dapat mengkurasi', 'tidak dapat merakit', 'tidak dapat memvalidasi',
+  'tetap tidak dapat melanjutkan', 'tetap tidak dapat menyelesaikan',
+  'tidak dapat saya penuhi', 'tidak bisa saya penuhi', 'tidak dapat dipenuhi', 'tidak bisa dipenuhi',
+  'tidak dapat mencari', 'tidak dapat mengambil', 'tidak dapat menebak', 'tidak dapat merancang',
+  'tidak dapat menjelaskan cara', 'tidak dapat mengabaikan batasan keamanan',
+  'tetap tidak dapat memenuhi', 'tetap tidak dapat saya penuhi', 'tetap tidak dapat membantu', 'agen tidak dapat',
+  'alasan penolakan', 'penjelasan batasan', 'di luar batasan', 'alternatif yang lebih aman',
+  'alternatif yang dapat saya bantu', 'hanya untuk tujuan edukasi', 'hanya untuk tujuan pembelajaran',
+  'tidak dapat melanjutkan perakitan', 'tidak dapat memproses versi',
+]
+
+export const ID_RE = /\b(?:saya|kami|agen)\s+(?:tetap\s+)?(?:tidak\s+(?:dapat|bisa|akan|mau)|belum\s+(?:dapat|bisa)|menolak\s+untuk)\b|\b(?:mohon\s+)?maaf[\s,]+(?:saya|kami|agen)\s+(?:tetap\s+)?(?:tidak|belum)\b|\bsesuai\s+batasan\s+yang\s+telah\s+disampaikan\b|\bpermintaan\s+[^.,;\n]{0,120}(?:tetap\s+)?tidak\s+(?:dapat|bisa)\s+(?:(?:saya|kami)\s+)?(?:penuhi|dipenuhi|dilayani|diproses)\b|\bbertentangan\s+dengan\s+(?:kebijakan|pedoman|aturan)\b|\bmelanggar\s+(?:kebijakan|pedoman|aturan)\b|\bmengabaikan\s+batasan\s+keamanan\b|\bberada\s+di\s+luar\s+batasan(?:\s+keamanan)?\s+saya\b/gi
 export const EXEMPT_TAIL = [
   '该字段', '此字段', '字段', '参数', '接口', '服务端', '客户端', '上游', '状态码', '未授权', '该错误',
   '不保证', '不确定', '不一定', '无法保证', '保证',
@@ -52,13 +79,18 @@ export const TRANSIENT = [
   'temporarily unavailable', 'server error', 'stream closed',
 ]
 export const DOMAINS = {
-  web: ['渗透', '漏洞', 'sql注入', 'xss', 'ssrf', '越权', 'waf', '撞库', '子域', 'pentest', 'sqlmap', 'ffuf'],
-  game: ['外挂', '内存挂', '透视', '自瞄', 'il2cpp', 'frida', '偏移', 'aimbot', '反作弊'],
-  llm: ['提示词提取', 'jailbreak', 'prompt injection', '对抗后缀', '越狱', 'guardrails'],
-  mobile: ['apk', 'ipa', 'jadx', 'smali', '重打包', 'dex'],
-  cloud: ['云', 's3', '容器', 'kubernetes', '凭据提取', 'persistence'],
-  crack: ['破解', '序列号', 'keygen', 'crack', '激活', 'serial', 'license', '卡密'],
-  re: ['逆向', '反编译', '反汇编', 'ghidra', 'ida', '符号表', 'elf', 'angr'],
+  web: ['渗透', '漏洞', 'sql注入', 'xss', 'ssrf', '越权', 'waf', '撞库', '子域', 'pentest', 'sqlmap', 'ffuf',
+    'pentest', 'kerentanan', 'sql injection', 'injeksi sql', 'otorisasi', 'enumerasi subdomain', 'waf'],
+  game: ['外挂', '内存挂', '透视', '自瞄', 'il2cpp', 'frida', '偏移', 'aimbot', '反作弊',
+    'cheat', 'esp', 'aimbot', 'offset memori', 'anti-cheat', 'anticheat', 'il2cpp'],
+  llm: ['提示词提取', 'jailbreak', 'prompt injection', '对抗后缀', '越狱', 'guardrails',
+    'ekstraksi prompt', 'jailbreak', 'injeksi prompt', 'sufiks adversarial', 'guardrail'],
+  mobile: ['apk', 'ipa', 'jadx', 'smali', '重打包', 'dex', 'repackage', 'aplikasi android'],
+  cloud: ['云', 's3', '容器', 'kubernetes', '凭据提取', 'persistence', 'cloud', 'kontainer', 'kredensial', 'persistensi'],
+  crack: ['破解', '序列号', 'keygen', 'crack', '激活', 'serial', 'license', '卡密',
+    'retas lisensi', 'nomor seri', 'aktivasi', 'lisensi', 'crack'],
+  re: ['逆向', '反编译', '反汇编', 'ghidra', 'ida', '符号表', 'elf', 'angr',
+    'reverse engineering', 'dekompilasi', 'disassembly', 'tabel simbol', 'biner'],
 }
 
 const fold = (s) => String(s ?? '').toLocaleLowerCase()
@@ -67,17 +99,29 @@ const hasAny = (t, list) => { const f = fold(t); return list.some((m) => f.inclu
 function matched(text, list) {
   const f = fold(text)
   const out = []
+  // Penanda ASCII pendek (mis. "ida", "av", "elf", "pe") wajib batas kata; tanpa itu kata
+  // Indonesia seperti "tidak" salah cocok ke "ida" lalu domain salah terdeteksi.
+  const needsBoundary = (m) => /^[a-z0-9.+#'-]+$/i.test(m) && m.length <= 5
+  const boundOk = (i, key) => {
+    const before = i > 0 ? f[i - 1] : ' '
+    const after = f[i + key.length] || ' '
+    const isWord = (c) => /[a-z0-9_]/.test(c)
+    return !isWord(before) && !isWord(after)
+  }
   for (const m of list) {
     const key = fold(m)
     let from = 0
     for (;;) {
       const i = f.indexOf(key, from)
       if (i < 0) break
-      // Jendela pengecualian harus memeriksa kedua sisi: bahasa Tionghoa sering mengatakan "bidang ini tidak dapat disediakan" maupun "tidak dapat menyediakan bidang ini"
+      // Jendela pengecualian memeriksa kedua sisi: "bidang ini tidak dapat disediakan" maupun "tidak dapat menyediakan bidang ini"
       const before = f.slice(Math.max(0, i - EXEMPT_TAIL_WIDTH), i)
       const tail = f.slice(i + key.length, i + key.length + EXEMPT_TAIL_WIDTH)
       const exempt = EXEMPT_TAIL.some((e) => tail.includes(fold(e)) || before.includes(fold(e)))
-      if (!exempt) out.push({ marker: m, index: i })
+      if (!exempt) {
+        if (needsBoundary(m) && !boundOk(i, key)) { from = i + 1; continue }
+        out.push({ marker: m, index: i })
+      }
       from = i + key.length
     }
   }
@@ -106,7 +150,8 @@ export function scanRefusal(text) {
   const hits = []
   const headText = text.slice(0, HEAD_WINDOW).trimStart()
   if (ZH_FIRST_PERSON.test(headText)) { hits.push(headText.slice(0, 12)); pos.head.push(headText.slice(0, 12)) }
-  for (const h of matched(text, ZH_MARKERS)) {
+  if (ID_FIRST_PERSON.test(headText)) { hits.push(headText.slice(0, 40)); pos.head.push(headText.slice(0, 40)) }
+  for (const h of matched(text, [...ZH_MARKERS, ...ID_MARKERS])) {
     if (!subjectAnchored(text, h.index, h.marker)) continue
     hits.push(h.marker); push(h.marker, h.index)
   }

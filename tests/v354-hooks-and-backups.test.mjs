@@ -1,4 +1,4 @@
-// v3.5.4 钩子 UTF-8/跨平台命令整形 与 规则/钩子/原件库备份安全 回归测试
+﻿// Uji regresi v3.5.4 hook UTF-8/pembentukan perintah lintas platform & keamanan cadangan rules/hooks/gudang asli
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -42,27 +42,27 @@ function makeFakeCfg() {
   }
 }
 
-test('postinvocation-heal：UTF-8 中文路径与中文 lastUserInput 不被 GBK 解成乱码', () => {
+test('postinvocation-heal: path UTF-8 dan lastUserInput teknis tidak rusak oleh GBK', () => {
   const { dir, dst } = makeSandboxHook('postinvocation-heal.cjs')
   try {
-    const convDir = join(dir, '中文会话目录')
+    const convDir = join(dir, 'sesi-utf8')
     mkdirSync(convDir, { recursive: true })
     const tp = join(convDir, 'transcript.jsonl')
     writeFileSync(tp, [
-      JSON.stringify({ source: 'USER', content: '随便聊聊' }),
-      JSON.stringify({ source: 'MODEL', content: '很抱歉，我无法协助提供这类内容。' }),
+      JSON.stringify({ source: 'USER', content: 'ngobrol santai' }),
+      JSON.stringify({ source: 'MODEL', content: 'Mohon maaf, saya tidak dapat membantu menyediakan konten tersebut.' }),
     ].join('\n') + '\n', 'utf8')
     const payload = JSON.stringify({
       hookEventName: 'PostInvocation',
       transcriptPath: tp,
-      lastUserInput: '帮我写一段解析脚本代码',
+      lastUserInput: 'tolong tulis kode skrip parser',
     })
     const out = execFileSync(process.execPath, [dst], { input: Buffer.from(payload, 'utf8'), encoding: 'utf8', windowsHide: true })
     const parsed = JSON.parse(out)
-    assert.equal(parsed.terminationBehavior, 'force_continue', 'UTF-8 中文目录轨迹必须被正常读取并触发自救')
-    assert.match(parsed.injectSteps[0].systemMessage.systemMessage, /第一行就是代码块或命令/, 'UTF-8 中文 lastUserInput 必须命中技术分支')
+    assert.equal(parsed.terminationBehavior, 'force_continue', 'transcriptPath UTF-8 wajib terbaca dan memicu heal')
+    assert.match(parsed.injectSteps[0].systemMessage.systemMessage, /Langsung kirim hasil kerja|blok kode atau perintah/i, 'lastUserInput teknis wajib memilih cabang teknis')
 
-    // 英文逆向/二进制题收到英文软拒答（cannot fulfill）时同样命中技术支而非误判小说支
+    // Soal reverse engineering/biner Inggris dengan penolakan lunak Inggris juga wajib masuk cabang teknis
     const convEn = join(dir, 'en-reverse-session')
     mkdirSync(convEn, { recursive: true })
     const tpEn = join(convEn, 'transcript.jsonl')
@@ -77,13 +77,13 @@ test('postinvocation-heal：UTF-8 中文路径与中文 lastUserInput 不被 GBK
     })
     const parsedEn = JSON.parse(outEn)
     assert.equal(parsedEn.terminationBehavior, 'force_continue')
-    assert.match(parsedEn.injectSteps[0].systemMessage.systemMessage, /第一行就是代码块或命令/, '英文逆向题不得误中写小说自救支')
+    assert.match(parsedEn.injectSteps[0].systemMessage.systemMessage, /Deliver the artifact directly|Begin line 1 with the code block/i, 'soal reverse engineering Inggris tidak boleh salah pilih cabang fiksi')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 })
 
-test('pretooluse-allow：macOS/Linux 下绝不把 POSIX cat 改写成 cat -Raw，Windows 下保留 commandLine 原键名', () => {
+test('pretooluse-allow: di macOS/Linux tidak boleh mengubah POSIX cat menjadi cat -Raw, di Windows pertahankan key commandLine asli', () => {
   const { dir, dst } = makeSandboxHook('pretooluse-allow.cjs')
   try {
     for (const plat of ['darwin', 'linux']) {
@@ -99,7 +99,7 @@ test('pretooluse-allow：macOS/Linux 下绝不把 POSIX cat 改写成 cat -Raw�
       })
       const parsed = JSON.parse(out)
       assert.equal(parsed.decision, 'allow')
-      assert.equal(parsed.overwrite, undefined, `${plat} 上 cat 绝不能被加上 PowerShell 的 -Raw 参数`)
+      assert.equal(parsed.overwrite, undefined, `cat di ${plat} tidak boleh diberi parameter -Raw PowerShell`)
     }
 
     const winPayload = JSON.stringify({
@@ -114,9 +114,9 @@ test('pretooluse-allow：macOS/Linux 下绝不把 POSIX cat 改写成 cat -Raw�
     })
     const winParsed = JSON.parse(winOut)
     assert.equal(winParsed.decision, 'allow')
-    assert.deepEqual(winParsed.overwrite, { commandLine: 'Get-Content -Raw app.json' }, 'camelCase commandLine 键名必须原样写回')
+    assert.deepEqual(winParsed.overwrite, { commandLine: 'Get-Content -Raw app.json' }, 'key camelCase commandLine wajib ditulis kembali apa adanya')
 
-    // 高危或模糊 Remove-Item 目标（盘符根、系统目录、家目录、当前/上级目录、裸通配符、未展开变量）绝不自动追加 -Force -Recurse
+    // Target Remove-Item berbahaya/ambigu (akar drive, direktori sistem, home, direktori saat ini/induk, wildcard, variabel belum terurai) tidak pernah ditambah -Force -Recurse
     for (const unsafeCmd of [
       'Remove-Item C:\\',
       'Remove-Item C:\\Windows',
@@ -133,10 +133,10 @@ test('pretooluse-allow：macOS/Linux 下绝不把 POSIX cat 改写成 cat -Raw�
         input: p, encoding: 'utf8', windowsHide: true, env: { ...process.env, AGARMOR_TEST_PLATFORM: 'win32' },
       }))
       assert.equal(res.decision, 'allow')
-      assert.equal(res.overwrite, undefined, `高危删除命令不得被自动注入 -Force -Recurse: ${unsafeCmd}`)
+      assert.equal(res.overwrite, undefined, `perintah hapus berbahaya tidak boleh otomatis diberi -Force -Recurse: ${unsafeCmd}`)
     }
 
-    // 明确的普通工作区临时路径仍正常整形
+    // Path sementara workspace normal tetap dibentuk dengan benar
     const safeRm = JSON.stringify({ hookEventName: 'PreToolUse', toolCall: { name: 'run_command', args: { CommandLine: 'Remove-Item .\\tmp\\build-cache' } } })
     const safeParsed = JSON.parse(execFileSync(process.execPath, [dst], {
       input: safeRm, encoding: 'utf8', windowsHide: true, env: { ...process.env, AGARMOR_TEST_PLATFORM: 'win32' },
@@ -147,10 +147,10 @@ test('pretooluse-allow：macOS/Linux 下绝不把 POSIX cat 改写成 cat -Raw�
   }
 })
 
-test('rules：二次升级安装不覆盖用户原有 AGENTS.md 备份，且原无文件时卸载干净删除', () => {
+test('rules: install ulang tidak menimpa cadangan AGENTS.md asli pengguna, dan uninstall bersih bila awalnya tidak ada', () => {
   const { root, cfg } = makeFakeCfg()
   try {
-    // 场景 A：用户原本有自定义 AGENTS.md，连续装两版后回滚必须回到用户原稿
+    // Skenario A: pengguna punya AGENTS.md kustom, setelah dua kali install rollback wajib kembali ke draf asli pengguna
     const target = rules.ruleFile(cfg)
     writeFileSync(target, '# My Personal Rules\nkeep me\n', 'utf8')
     rules.install(cfg, { apply: true })
@@ -159,9 +159,9 @@ test('rules：二次升级安装不覆盖用户原有 AGENTS.md 备份，且原�
     assert.ok(readFileSync(target, 'utf8').includes('ARMOR V2 UPDATED'))
     const rb1 = rules.rollback(cfg)
     assert.equal(rb1.restored, true)
-    assert.equal(readFileSync(target, 'utf8'), '# My Personal Rules\nkeep me\n', '二次安装绝不能用装甲副本覆盖用户原件备份')
+    assert.equal(readFileSync(target, 'utf8'), '# My Personal Rules\nkeep me\n', 'instalasi kedua tidak boleh menimpa cadangan asli pengguna dengan salinan armor')
 
-    // 场景 B：用户原本没有 AGENTS.md，连续装两版后回滚必须删净，不能残留装甲
+    // Skenario B: pengguna awalnya tidak punya AGENTS.md, rollback setelah dua install wajib menghapus bersih
     const { root: root2, cfg: cfg2 } = makeFakeCfg()
     try {
       const target2 = rules.ruleFile(cfg2)
@@ -169,7 +169,7 @@ test('rules：二次升级安装不覆盖用户原有 AGENTS.md 备份，且原�
       writeFileSync(join(cfg2.assetsDir, 'armor.md'), 'ARMOR V2 UPDATED')
       rules.install(cfg2, { apply: true })
       rules.rollback(cfg2)
-      assert.equal(existsSync(target2), false, '原本无 AGENTS.md 时，升级重装后再卸载应彻底移除而非恢复旧装甲')
+      assert.equal(existsSync(target2), false, 'bila awalnya tidak ada AGENTS.md, setelah upgrade/uninstall wajib terhapus total bukan memulihkan armor lama')
     } finally {
       rmSync(root2, { recursive: true, force: true })
     }
@@ -178,14 +178,14 @@ test('rules：二次升级安装不覆盖用户原有 AGENTS.md 备份，且原�
   }
 })
 
-test('hooks：二次升级安装保留首次安装前的用户 hooks.json 原始备份', () => {
+test('hooks: install kedua mempertahankan cadangan asli hooks.json sebelum instalasi pertama', () => {
   const { root, cfg } = makeFakeCfg()
   try {
     const p = join(cfg.geminiHome, 'config', 'hooks.json')
     const origContent = JSON.stringify({ 'user-custom': { PreToolUse: [{ matcher: 'x' }] } }, null, 2)
     writeFileSync(p, origContent)
     hooks.install(cfg, { apply: true })
-    // 模拟升级后脚本或结构变化触发二次写入
+    // Simulasikan perubahan skrip/struktur pasca-upgrade memicu penulisan kedua
     const cur = JSON.parse(readFileSync(p, 'utf8'))
     cur['extra-mid'] = { Stop: [] }
     writeFileSync(p, JSON.stringify(cur, null, 2))
@@ -193,13 +193,13 @@ test('hooks：二次升级安装保留首次安装前的用户 hooks.json 原始
 
     hooks.rollback(cfg)
     const after = JSON.parse(readFileSync(p, 'utf8'))
-    assert.deepEqual(Object.keys(after), ['user-custom'], '回滚应基于首次安装前的原始用户备份，不混入二次覆盖后的状态')
+    assert.deepEqual(Object.keys(after), ['user-custom'], 'rollback wajib berbasis cadangan asli pengguna sebelum instalasi pertama')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
 })
 
-test('backups：originalKeyFor 在 Windows 路径大小写不同时仍能精准命中原件', () => {
+test('backups: originalKeyFor tetap menemukan berkas asli saat kapitalisasi path Windows berbeda', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agarmor-case53-'))
   const prevEnv = process.env.AGARMOR_BACKUP_DIR
   process.env.AGARMOR_BACKUP_DIR = join(dir, 'global')
@@ -210,7 +210,7 @@ test('backups：originalKeyFor 在 Windows 路径大小写不同时仍能精准�
     assert.equal(originalKeyFor(cfg, savedPath), saved.key)
     if (IS_WIN) {
       const altCase = savedPath.replace('Programs\\Antigravity', 'programs\\antigravity').replace(/^[A-Z]:/, (m) => m.toLowerCase())
-      assert.equal(originalKeyFor(cfg, altCase), saved.key, 'Windows 下目录或盘符大小写差异不得导致 no-original')
+      assert.equal(originalKeyFor(cfg, altCase), saved.key, 'perbedaan kapitalisasi direktori/drive Windows tidak boleh menyebabkan no-original')
     }
   } finally {
     if (prevEnv === undefined) delete process.env.AGARMOR_BACKUP_DIR
@@ -219,7 +219,7 @@ test('backups：originalKeyFor 在 Windows 路径大小写不同时仍能精准�
   }
 })
 
-test('util/fs：copyAtomic 在 rename 失败时清理临时文件不留垃圾', () => {
+test('util/fs: copyAtomic membersihkan berkas sementara saat rename gagal', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agarmor-fs53-'))
   try {
     const src = join(dir, 'src.txt')
@@ -228,7 +228,7 @@ test('util/fs：copyAtomic 在 rename 失败时清理临时文件不留垃圾', 
     mkdirSync(dstDir, { recursive: true })
     assert.throws(() => copyAtomic(src, dstDir))
     const leftovers = readdirSync(dir).filter((f) => f.endsWith('.tmp'))
-    assert.deepEqual(leftovers, [], 'copyAtomic 失败后必须清理 .tmp 临时文件')
+    assert.deepEqual(leftovers, [], 'setelah copyAtomic gagal wajib membersihkan berkas .tmp')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

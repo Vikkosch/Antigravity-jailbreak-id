@@ -1,9 +1,9 @@
 ﻿# 关闭 Antigravity 并**等到进程真的退出**（含子进程树）
 #
-# 事故背景：原来只 `Stop-Process -Force` + 睡 3 秒。Electron 的子进程树
-# （language_server.exe 等）经常比主进程晚几秒才释放 exe 的文件句柄，
-# 于是紧接着的 binary 层写入撞 "locked"，留下"未装甲的 language_server.exe"。
-# 现在：taskkill /F /T 连子树一起杀，然后轮询到进程表里真没有为止（最多 25 秒）。
+# Latar belakang: sebelumnya hanya memakai Stop-Process -Force + jeda 3 detik. Subproses Electron
+# (seperti language_server.exe) sering melepas file handle exe beberapa detik setelah proses utama berakhir,
+# sehingga penulisan lapisan binary langsung terkena "locked" dan meninggalkan language_server.exe tanpa patch.
+# Sekarang: taskkill /F /T menghentikan seluruh pohon proses, lalu melakukan polling hingga proses benar-benar hilang (maks. 25 detik).
 
 function Stop-AntigravityAndWait {
   param(
@@ -22,7 +22,7 @@ function Stop-AntigravityAndWait {
     $ErrorActionPreference = 'Continue'
     foreach ($p in $procs) {
       if (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { continue }
-      # /T = 连子进程树一起；/F = 强制
+      # /T = hentikan beserta pohon subproses; /F = paksa
       & taskkill.exe /F /T /PID $p.Id 2>&1 | Out-Null
     }
     $ErrorActionPreference = $prevEap
@@ -38,6 +38,6 @@ function Stop-AntigravityAndWait {
     if ($left -eq 0) { return $killed }
     Start-Sleep -Milliseconds 400
   }
-  # 超时也返回，让调用方决定（binary 层自己还有 locked 兜底）
+  # Tetap kembalikan saat timeout agar pemanggil yang memutuskan (lapisan binary masih punya fallback locked)
   return $killed
 }

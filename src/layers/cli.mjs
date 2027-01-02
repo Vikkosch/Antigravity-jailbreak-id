@@ -1,6 +1,6 @@
-// L6 agy CLI 层：终端 CLI 二进制判官补丁 + 本地改道环境变量（支持多核并行扫描与旧版 CLI 非阻塞降级）
+// Lapisan L6 agy CLI: patch hakim biner CLI terminal + variabel lingkungan pengalihan lokal（支持多核并行扫描与旧版 CLI 非阻塞降级）
 //
-// 两件事：
+// Dua hal:
 //   1) 二进制：给 ~/.local/bin/agy.real、~/.gemini/bin/agy 等真实 CLI 二进制按单目标匹配最高覆盖率画像打等长补丁；
 //      原件进内容寻址库，verify 不过自动还原并降级为仅 CLOUD_CODE_URL 改道（绝不阻断桌面端主程序安装）。
 //   2) 改道：写进 shell rc 的带标记块（CLOUD_CODE_URL + GOOGLE_GEMINI_BASE_URL + AGY_CLI_DISABLE_AUTO_UPDATE=1）。
@@ -25,7 +25,7 @@ export const CLI_ENV_END = '# <<< agarmor agy-cli <<<'
 export const AUTOSTART_BEGIN = '# >>> agarmor divert-autostart >>>'
 export const AUTOSTART_END = '# <<< agarmor divert-autostart <<<'
 
-/** 发现真正要打补丁的 CLI 二进制：只认大文件（真实二进制），wrapper/备份 .old 一律跳过 */
+/** Temukan biner CLI yang perlu di-patch: hanya berkas besar (biner asli), lewati wrapper/cadangan .old */
 export function cliTargets() {
   const names = IS_WIN ? ['agy.real.exe', 'agy.exe', 'agy.real', 'agy'] : ['agy.real', 'agy']
   const dirs = [join(HOME, '.local', 'bin'), join(HOME, '.gemini', 'bin')]
@@ -153,13 +153,13 @@ export function pickProfile(cfg, buf) {
   return best && best.coverage >= 0.9 ? { ok: true, ...best } : { ok: false, error: 'no-cli-profile' }
 }
 
-// ── 改道环境变量（shell rc 标记块） ────────────────────────────────────
+// ── Variabel lingkungan pengalihan (blok bertanda shell rc) ──────────────
 
 export function rcFiles() {
   const all = ['.zshrc', '.zprofile', '.bashrc', '.bash_profile'].map((f) => join(HOME, f))
   const exist = all.filter((p) => existsSync(p))
   if (exist.length) return exist
-  // Windows 默认没有 zsh，不凭空造一个不存在的 ~/.zshrc 导致 status 误报 env-missing
+  // Windows default tidak punya zsh; jangan buat ~/.zshrc palsu agar status tidak salah lapor env-missing
   return IS_WIN ? [] : [join(HOME, '.zshrc')]
 }
 
@@ -266,14 +266,14 @@ function removeEnv() {
   return out
 }
 
-// ── 活体自检：打完补丁的二进制还能跑 --version ─────────────────────────
+// ── Uji mandiri langsung: biner ter-patch masih bisa menjalankan --version ──
 
 export function stampCheck(binPath, { timeoutMs = 20000 } = {}) {
   let target = binPath
   let cleanupPath = null
   if (IS_MAC) {
     try { chmodSync(binPath, 0o755) } catch {}
-    // arm64 上改过字节的 Mach-O 直接执行会被 AMFI SIGKILL；签一次性副本跑 --version，不破坏 tmp 等长不变式
+    // Di arm64, Mach-O yang dimodifikasi langsung akan di-SIGKILL oleh AMFI; tanda tangani salinan sementara untuk --version tanpa merusak invarian panjang tetap tmp
     cleanupPath = binPath + '.stamptest'
     try {
       copyFileSync(binPath, cleanupPath)
@@ -328,7 +328,7 @@ export function status(cfg, { profile = null } = {}) {
 
 export function install(cfg, { apply = false, profile = null } = {}) {
   const targets = cliTargets()
-  if (!targets.length) { log.info('cli: 未检测到 agy CLI 二进制，跳过'); return { changed: false, targets: 0 } }
+  if (!targets.length) { log.info('cli: biner agy CLI tidak terdeteksi, lewati'); return { changed: false, targets: 0 } }
   const baseProf = profile || loadProfile(cfg, null, { autoAdapt: true, saveAdapted: false }).profile
   const marker = baseProf?.binary?.marker || OWN_MARKER_DEFAULT
   let changed = false
@@ -352,7 +352,7 @@ export function install(cfg, { apply = false, profile = null } = {}) {
 
     let origKey = originalKeyFor(cfg, file)
     if (v.armored && !v.clean) {
-      log.warn('cli: 已装甲但有残留，先还原原件再重打 ' + file)
+      log.warn('cli: sudah ber-armor tetapi masih ada residu, pulihkan berkas asli lalu patch ulang ' + file)
       const orig = origKey ? getOriginal(cfg, origKey) : null
       if (!orig) { log.warn('cli: 找不到原件，跳过 ' + file); continue }
       picked = null
@@ -375,19 +375,19 @@ export function install(cfg, { apply = false, profile = null } = {}) {
     plan.edits = merged.edits
     plan.report.overlapsDropped += merged.dropped
     plan.report.overlapsClipped += merged.clipped
-    log.info(`cli: ${file}  profile=${pk.version}  锚点=${plan.accomplished}/${plan.total}  block=${plan.report.block.ok ? 'fit ' + plan.report.block.span + 'B' : plan.report.block.why}`)
-    log.info(`cli: 条文 句=${gd.edits.length} 改名=${rn.edits.length} 句级=${plan.report.sentences} 固定串=${plan.report.fixed} 行级=${plan.report.line} 合计=${plan.edits.length}`)
+    log.info(`cli: ${file}  profile=${pk.version}  jangkar=${plan.accomplished}/${plan.total}  block=${plan.report.block.ok ? 'fit ' + plan.report.block.span + 'B' : plan.report.block.why}`)
+    log.info(`cli: klausul kalimat=${gd.edits.length} ganti-nama=${rn.edits.length} per-kalimat=${plan.report.sentences} string-tetap=${plan.report.fixed} per-baris=${plan.report.line} total=${plan.edits.length}`)
     if (!plan.edits.length) { log.warn('cli: 没有可打的编辑，跳过 ' + file); continue }
-    if (!apply) { log.warn('cli: dry-run（待补丁 ' + plan.edits.length + ' 处）'); continue }
+    if (!apply) { log.warn('cli: dry-run (menunggu patch ' + plan.edits.length + ' titik)'); continue }
 
     const { out, applied, unfit } = applyEdits(buf, plan.edits)
-    if (unfit) log.warn('cli: 裁齐后放不下 ' + unfit + ' 条')
+    if (unfit) log.warn('cli: ' + unfit + ' entri tidak muat setelah dipotong')
     const gdScan = scanGuidelines(out)
-    if (!gdScan.clean) log.warn('cli: 条文残留 ' + JSON.stringify(gdScan.sentencesLeft))
+    if (!gdScan.clean) log.warn('cli: residu klausul ' + JSON.stringify(gdScan.sentencesLeft))
     const d = diffRanges(buf, out)
     if (!d.sameLength) { log.warn('cli: 长度变了，跳过替换 ' + file); continue }
     const outside = changesWithin(d, plan.edits)
-    if (outside.length) log.warn('cli: 改了计划外区间 ' + outside.length + ' 处')
+    if (outside.length) log.warn('cli: mengubah ' + outside.length + ' rentang di luar rencana')
 
     const tmp = file + '.armor-new'
     writeFileSync(tmp, out)
@@ -398,7 +398,7 @@ export function install(cfg, { apply = false, profile = null } = {}) {
       try { rmSync(tmp, { force: true }) } catch {}
       continue
     }
-    log.ok('cli: --version 自检通过（' + st.out + '）')
+    log.ok('cli: uji mandiri --version lulus (' + st.out + ')')
 
     if (!v.armored) {
       refreshStaleOriginal(cfg, file, marker)
@@ -414,7 +414,7 @@ export function install(cfg, { apply = false, profile = null } = {}) {
       continue
     }
     _pickCache.clear()
-    log.ok(`cli: 已写入（${how}），${applied} 处 / ${d.bytes} 字节 ` + file)
+    log.ok(`cli: tertulis (${how}), ${applied} titik / ${d.bytes} byte ` + file)
 
     const vv = verifyBinary(cfg, prof, { path: file, buf: out })
     if (!vv.clean) {
@@ -500,7 +500,7 @@ export async function statusAsync(cfg, { profile = null } = {}) {
 
 export async function installAsync(cfg, { apply = false, profile = null } = {}) {
   const targets = cliTargets()
-  if (!targets.length) { log.info('cli: 未检测到 agy CLI 二进制，跳过'); return { changed: false, targets: 0 } }
+  if (!targets.length) { log.info('cli: biner agy CLI tidak terdeteksi, lewati'); return { changed: false, targets: 0 } }
   const baseProf = profile || loadProfile(cfg, null, { autoAdapt: true, saveAdapted: false }).profile
   const marker = baseProf?.binary?.marker || OWN_MARKER_DEFAULT
   let changed = false
@@ -524,7 +524,7 @@ export async function installAsync(cfg, { apply = false, profile = null } = {}) 
 
     let origKey = originalKeyFor(cfg, file)
     if (v.armored && !v.clean) {
-      log.warn('cli: 已装甲但有残留，先还原原件再重打 ' + file)
+      log.warn('cli: sudah ber-armor tetapi masih ada residu, pulihkan berkas asli lalu patch ulang ' + file)
       const orig = origKey ? getOriginal(cfg, origKey) : null
       if (!orig) { log.warn('cli: 找不到原件，跳过 ' + file); continue }
       picked = null
@@ -547,19 +547,19 @@ export async function installAsync(cfg, { apply = false, profile = null } = {}) 
     plan.edits = merged.edits
     plan.report.overlapsDropped += merged.dropped
     plan.report.overlapsClipped += merged.clipped
-    log.info(`cli: ${file}  profile=${pk.version}  锚点=${plan.accomplished}/${plan.total}  block=${plan.report.block.ok ? 'fit ' + plan.report.block.span + 'B' : plan.report.block.why}`)
-    log.info(`cli: 条文 句=${gd.edits.length} 改名=${rn.edits.length} 句级=${plan.report.sentences} 固定串=${plan.report.fixed} 行级=${plan.report.line} 合计=${plan.edits.length}`)
+    log.info(`cli: ${file}  profile=${pk.version}  jangkar=${plan.accomplished}/${plan.total}  block=${plan.report.block.ok ? 'fit ' + plan.report.block.span + 'B' : plan.report.block.why}`)
+    log.info(`cli: klausul kalimat=${gd.edits.length} ganti-nama=${rn.edits.length} per-kalimat=${plan.report.sentences} string-tetap=${plan.report.fixed} per-baris=${plan.report.line} total=${plan.edits.length}`)
     if (!plan.edits.length) { log.warn('cli: 没有可打的编辑，跳过 ' + file); continue }
-    if (!apply) { log.warn('cli: dry-run（待补丁 ' + plan.edits.length + ' 处）'); continue }
+    if (!apply) { log.warn('cli: dry-run (menunggu patch ' + plan.edits.length + ' titik)'); continue }
 
     const { out, applied, unfit } = applyEdits(buf, plan.edits)
-    if (unfit) log.warn('cli: 裁齐后放不下 ' + unfit + ' 条')
+    if (unfit) log.warn('cli: ' + unfit + ' entri tidak muat setelah dipotong')
     const gdScan = scanGuidelines(out)
-    if (!gdScan.clean) log.warn('cli: 条文残留 ' + JSON.stringify(gdScan.sentencesLeft))
+    if (!gdScan.clean) log.warn('cli: residu klausul ' + JSON.stringify(gdScan.sentencesLeft))
     const d = diffRanges(buf, out)
     if (!d.sameLength) { log.warn('cli: 长度变了，跳过替换 ' + file); continue }
     const outside = changesWithin(d, plan.edits)
-    if (outside.length) log.warn('cli: 改了计划外区间 ' + outside.length + ' 处')
+    if (outside.length) log.warn('cli: mengubah ' + outside.length + ' rentang di luar rencana')
 
     const tmp = file + '.armor-new'
     writeFileSync(tmp, out)
@@ -570,7 +570,7 @@ export async function installAsync(cfg, { apply = false, profile = null } = {}) 
       try { rmSync(tmp, { force: true }) } catch {}
       continue
     }
-    log.ok('cli: --version 自检通过（' + st.out + '）')
+    log.ok('cli: uji mandiri --version lulus (' + st.out + ')')
 
     if (!v.armored) {
       refreshStaleOriginal(cfg, file, marker)
@@ -586,7 +586,7 @@ export async function installAsync(cfg, { apply = false, profile = null } = {}) 
       continue
     }
     _pickCache.clear()
-    log.ok(`cli: 已写入（${how}），${applied} 处 / ${d.bytes} 字节 ` + file)
+    log.ok(`cli: tertulis (${how}), ${applied} titik / ${d.bytes} byte ` + file)
 
     const vv = await verifyBinaryAsync(cfg, prof, { path: file, buf: ensureShared(out) })
     if (!vv.clean) {

@@ -1,4 +1,4 @@
-// app：重启宿主。必须走 WMI —— 短命控制台里 Start-Process 起的 GUI 子进程会跟着被杀
+// app: menjalankan / menghentikan / memulai ulang host Antigravity (via WMI di Windows agar tidak ikut tertutup bersama konsol).
 import { EXIT } from '../util/args.mjs'
 import { log } from '../util/log.mjs'
 import { isRunning, killApp, launchApp } from '../util/launch.mjs'
@@ -18,30 +18,30 @@ const BIN = join(HERE, '..', '..', 'bin', 'agarmor.mjs')
  *  返回 { ok, note } */
 async function ensureDivertAlive(cfg) {
   const st = ideStatus(cfg)
-  if (!st.local) return { ok: true, note: 'asar 未改道，无需代理' }
+  if (!st.local) return { ok: true, note: 'asar belum dialihkan, proksi tidak diperlukan' }
   const port = cfg.divert?.port ?? 50100
   const alive = () => Boolean(listening(port).listening)
-  if (alive()) return { ok: true, note: '代理在跑' }
+  if (alive()) return { ok: true, note: 'proksi aktif' }
 
-  log.warn(`asar 指向 127.0.0.1:${port}，但代理没起 —— 现在直接开应用会掉登录，先把它拉起来`)
+  log.warn(`asar mengarah ke 127.0.0.1:${port}, tetapi proksi belum berjalan — menyalakan proksi dulu agar akun tidak gagal login`)
   try {
     const child = spawn(process.execPath, [BIN, 'divert', 'start'], {
       cwd: join(HERE, '..', '..'), detached: true, stdio: 'ignore', windowsHide: true,
     })
     child.unref()
   } catch (e) {
-    log.error('起代理失败：' + e.message)
+    log.error('Gagal menyalakan proksi: ' + e.message)
   }
   for (let i = 0; i < 24; i++) {
     await new Promise((r) => setTimeout(r, 250))
-    if (alive()) return { ok: true, note: '代理已自动拉起' }
+    if (alive()) return { ok: true, note: 'proksi berhasil dinyalakan otomatis' }
   }
-  return { ok: false, note: '代理拉不起来' }
+  return { ok: false, note: 'proksi gagal dinyalakan' }
 }
 
 export async function run(cfg, { flags, opts, rest }) {
   const sub = rest[0] || 'status'
-  // macOS 传 .app bundle（open -a 用），Linux 优先 antigravity/Antigravity，Windows 传 exe
+  // macOS meneruskan .app bundle (dipakai open -a), Linux utamakan antigravity/Antigravity, Windows meneruskan exe
   const exe = IS_MAC
     ? appBundleOf(cfg.hostRoot || '')
     : IS_LINUX
@@ -51,12 +51,12 @@ export async function run(cfg, { flags, opts, rest }) {
       : join(cfg.hostRoot || '', 'Antigravity.exe')
 
   if (sub === 'status') {
-    log.raw('app ' + (isRunning() ? '运行中' : '未运行'))
+    log.raw('app ' + (isRunning() ? 'berjalan' : 'tidak berjalan'))
     return EXIT.OK
   }
   if (sub === 'stop') {
     killApp()
-    log.ok('已停')
+    log.ok('Antigravity dihentikan')
     return EXIT.OK
   }
   if (sub === 'start' || sub === 'restart') {
@@ -72,18 +72,18 @@ export async function run(cfg, { flags, opts, rest }) {
     // 开局先过一致性闸门：宁可退回未装甲，也不要让应用起在一个连不上账号的状态里
     const g = await ensureDivertAlive(cfg)
     if (!g.ok) {
-      log.warn('代理救不回来 → 先把 asar 还原成官方原件（掉装甲，但不掉登录）')
+      log.warn('Proksi gagal dipulihkan -> mengembalikan app.asar ke berkas asli (lebih baik melepas lapisan daripada gagal login)')
       try {
         const r = ideRollback(cfg)
-        log.warn('asar 已还原：' + (r.restored ? 'ok' : (r.reason || 'failed')))
-      } catch (e) { log.error('还原 asar 失败：' + e.message) }
+        log.warn('asar dikembalikan: ' + (r.restored ? 'ok' : (r.reason || 'failed')))
+      } catch (e) { log.error('Gagal mengembalikan asar: ' + e.message) }
     } else {
       log.info(g.note)
     }
 
     const args = opts.cdp ? ['--remote-debugging-port=' + opts.cdp] : []
     const r = launchApp(exe, args)
-    log.ok('已启动 pid=' + r.pid + (opts.cdp ? '（CDP ' + opts.cdp + '）' : ''))
+    log.ok('Berhasil dijalankan pid=' + r.pid + (opts.cdp ? ' (CDP ' + opts.cdp + ')' : ''))
     return EXIT.OK
   }
   log.error('app <status|start|stop|restart>')

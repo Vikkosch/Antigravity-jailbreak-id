@@ -1,4 +1,4 @@
-// L5 二进制层：等长补丁（marker 幂等、内容寻址原件、verify 不过自动还原）
+// L5 lapisan binary: patch panjang-byte identik (idempoten, cadangan asli SHA-256, rollback otomatis bila verify gagal)
 import { existsSync, readFileSync, renameSync, copyFileSync, rmSync, chmodSync, openSync, readSync, closeSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
@@ -23,25 +23,25 @@ export function status(cfg, profile) {
   if (g.shape === 'foreign') notes.push('need-reanchor')
   if (g.shape === 'foreign-armor') notes.push('foreign-armor')
   if (g.shape === 'armored-residual' && !v.clean) notes.push('residual:' + g.pending)
-  // 未装甲也是待办：verify 的 reasons 就是缺口（marker 缺失 / 锚点仍在）
+  // Kondisi belum terpasang atau verifikasi gagal masuk ke daftar pending
   if (!v.clean && !['foreign', 'foreign-armor'].includes(g.shape)) notes.push(...v.reasons.slice(0, 3))
-  // 已装甲但原件库里没有原件 → 卸载会还原不了，必须报出来
+  // Sudah di-patch tetapi tidak ada berkas asli di gudang cadangan -> pencopotan tidak akan bisa mengembalikan exe
   if (g.armored && !originalKeyFor(cfg, cfg.binaryPath)) notes.push('no-original')
   return { layer: 'binary', pending: notes.length, notes, shape: g.shape, covered: g.pending, total: g.total }
 }
 
-/** 活体自检：补丁文件先跑 `--stamp`，rc≠0 说明打废了 */
+/** Uji eksekusi langsung: jalankan `--stamp` pada biner hasil patch sebelum menukar berkas utama */
 export function stampCheck(exePath, { timeoutMs = 15000 } = {}) {
   let target = exePath
   let cleanupPath = null
   if (!IS_WIN) {
-    // atomicWrite 写出的副本在 macOS/Linux 上都没有执行位，先补上（这个 tmp 之后会被 rename 进宿主，保持 755）。
+    // atomicWrite menulis salinan tanpa bit eksekusi di macOS/Linux, tambahkan dulu (tmp ini akan di-rename ke host, pertahankan 755).
     try { chmodSync(exePath, 0o755) } catch {}
   }
   if (IS_MAC) {
-    // arm64 上签名失效的 Mach-O 会被内核直接杀，所以自检必须跑一份签过名的副本；
-    // 但直接签 tmp 会让文件变长（签名 blob 尺寸不同）、破坏全仓的等长不变式，verify 当场就回滚。
-    // 正确做法：签一个一次性副本来跑 --stamp，tmp 本身保持未签名等长，随后 bundle 级 codesign --deep 统一签。
+    // Di arm64, Mach-O dengan tanda tangan tidak valid langsung dimatikan kernel; uji mandiri harus menjalankan salinan bertanda tangan;
+    // tetapi menandatangani tmp langsung akan mengubah panjang berkas dan melanggar invarian panjang-tetap, verify langsung rollback.
+    // Cara benar: tandatangani salinan sekali pakai untuk --stamp, tmp tetap tanpa tanda tangan dan panjang tetap, lalu bundle ditandatangani ulang codesign --deep.
     if (isMachO(exePath)) {
       cleanupPath = exePath + '.stamptest'
       try {
@@ -98,12 +98,12 @@ function killHostTree() {
     return
   }
   for (const n of ['Antigravity.exe', 'language_server.exe']) {
-    try { execFileSync('taskkill', ['/F', '/T', '/IM', n], { stdio: 'ignore', timeout: 15000, windowsHide: true }) } catch { /* 没这个进程 */ }
+    try { execFileSync('taskkill', ['/F', '/T', '/IM', n], { stdio: 'ignore', timeout: 15000, windowsHide: true }) } catch { /* proses tidak ada */ }
   }
 }
 
 function sleepSync(ms) {
-  try { execFileSync(process.execPath, ['-e', `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,${ms})`], { stdio: 'ignore', windowsHide: true }) } catch { /* 尽力 */ }
+  try { execFileSync(process.execPath, ['-e', `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,${ms})`], { stdio: 'ignore', windowsHide: true }) } catch { /* usaha terbaik */ }
 }
 
 export function install(cfg, { apply = false, profile, force = false, forceForeign = false } = {}) {
@@ -111,27 +111,27 @@ export function install(cfg, { apply = false, profile, force = false, forceForei
   let buf = readFileSync(cfg.binaryPath)
   let g = shapeGate(cfg, profile, buf)
 
-  if (g.shape === 'foreign' && !force) { log.error('binary: 形状 foreign，先 reanchor'); return { changed: false, reason: 'need-reanchor' } }
+  if (g.shape === 'foreign' && !force) { log.error('binary: bentuk foreign, jalankan reanchor terlebih dahulu'); return { changed: false, reason: 'need-reanchor' } }
   if (g.shape === 'foreign-armor' && !forceForeign) { log.error('binary: 检测到外来装甲，需要 --force-foreign'); return { changed: false, reason: 'foreign-armor' } }
   if (g.shape === 'armored' && verifyBinary(cfg, profile).clean) {
     // 已装甲且完好 → 无事可做。但要确认**原件库里有这台机器这个 exe 的原件**，
     // 否则将来从一个新解压的目录卸载会报 no-original、exe 留在装甲态（v3.1.1 实测踩到）。
     const hasOrig = Boolean(originalKeyFor(cfg, cfg.binaryPath))
     if (!hasOrig) {
-      log.warn('binary: 已装甲但原件库里没有对应原件 —— 卸载将无法还原 exe')
-      log.warn('        处置：先用 卸载.cmd 回官方，再重装；或把官方 language_server.exe 放回 resources\\bin')
+      log.warn('binary: sudah terpasang tetapi berkas asli tidak ditemukan di gudang cadangan — pencopotan tidak akan bisa mengembalikan exe')
+      log.warn('        solusi: kembalikan dulu lewat copot.cmd dari instalasi lama atau pasang ulang language_server.exe asli')
       return { changed: false, reason: 'no-original', warning: true }
     }
     log.info('binary: already armored & clean (noop)')
     return { changed: false }
   }
 
-  // 半打状态：先还原原件再重打（否则二次填充空格）
+  // Kondisi patch sebagian: kembalikan berkas asli dulu sebelum mem-patch ulang
   let origKey = originalKeyFor(cfg, cfg.binaryPath)
   if (g.armored && !verifyBinary(cfg, profile).clean) {
-    log.warn('binary: 已装甲但有残留，先还原原件再重打')
+    log.warn('binary: sudah di-patch tetapi masih ada sisa jangkar; mengembalikan berkas asli sebelum patch ulang')
     const orig = origKey ? getOriginal(cfg, origKey) : null
-    if (!orig) { log.error('binary: 找不到原件，先 rollback --layer=binary'); return { changed: false, reason: 'no-original' } }
+    if (!orig) { log.error('binary: berkas asli tidak ditemukan; jalankan rollback --layer=binary'); return { changed: false, reason: 'no-original' } }
     if (apply) { atomicWrite(cfg.binaryPath, orig.buf); buf = orig.buf; g = shapeGate(cfg, profile, buf) }
     else buf = orig.buf
   }
@@ -147,33 +147,33 @@ export function install(cfg, { apply = false, profile, force = false, forceForei
   plan.edits = merged.edits
   plan.report.overlapsDropped += merged.dropped
   plan.report.overlapsClipped += merged.clipped
-  log.info(`binary: 条文 句=${gd.edits.length}(跳 ${gd.report.misses.length}) 改名=${rn.edits.length}(跳 ${rn.report.misses.length})`)
+  log.info(`binary: pedoman kalimat=${gd.edits.length}(lewat ${gd.report.misses.length}) rename=${rn.edits.length}(lewat ${rn.report.misses.length})`)
   log.info(`binary: shape=${g.shape} block=${r.block.ok ? 'fit ' + r.block.span + 'B' : r.block.why}`)
-  log.info(`binary: 句级 ${r.sentences}(跳 ${r.sentenceSkipped})  固定串 ${r.fixed}(跳 ${r.fixedSkipped})  行级 ${r.line}(跳 ${r.lineSkipped})`)
-  log.info(`binary: 重叠 dropped=${r.overlapsDropped} clipped=${r.overlapsClipped}  编辑合计 ${plan.edits.length}`)
-  if (r.misses.length) { log.warn('binary: 漏 ' + r.misses.length + ' 条：' + r.misses.slice(0, 5).join(' / ')); }
-  if (!plan.edits.length) { log.error('binary: 没有可打的编辑'); return { changed: false, reason: 'no-edits' } }
+  log.info(`binary: kalimat=${r.sentences}(lewat ${r.sentenceSkipped})  tetap=${r.fixed}(lewat ${r.fixedSkipped})  baris=${r.line}(lewat ${r.lineSkipped})`)
+  log.info(`binary: overlap dropped=${r.overlapsDropped} clipped=${r.overlapsClipped}  total edit=${plan.edits.length}`)
+  if (r.misses.length) { log.warn('binary: terlewat ' + r.misses.length + ' jangkar: ' + r.misses.slice(0, 5).join(' / ')) }
+  if (!plan.edits.length) { log.error('binary: tidak ada edit yang dapat diterapkan'); return { changed: false, reason: 'no-edits' } }
   if (!apply) return { changed: false, planned: true, edits: plan.edits.length }
 
   const { out, applied, unfit } = applyEdits(buf, plan.edits)
-  if (unfit) log.warn('binary: 裁齐后放不下 ' + unfit + ' 条')
+  if (unfit) log.warn('binary: tidak muat setelah pemotongan sebanyak ' + unfit + ' item')
 
-  // 回滚表：逐条记下被填白的区间，还原时按表回填原文
+  // Simpan tabel rollback untuk segmen pedoman yang dikosongkan
   const gdRollback = rollbackTable(buf, plan.edits.filter((e) => e.label))
   try {
     writeJson(join(cfg.stateDir, 'guidelines-rollback.json'), {
       at: new Date().toISOString(), source: cfg.binaryPath, edits: gdRollback,
     })
-  } catch (e) { log.warn('binary: 回滚表写入失败 ' + e.message) }
+  } catch (e) { log.warn('binary: gagal menyimpan tabel rollback ' + e.message) }
 
   const gdScan = scanGuidelines(out)
-  if (!gdScan.clean) log.warn('binary: 条文残留 ' + JSON.stringify(gdScan.sentencesLeft) + ' 模板=' + gdScan.templatesLeft)
+  if (!gdScan.clean) log.warn('binary: sisa pedoman ' + JSON.stringify(gdScan.sentencesLeft) + ' template=' + gdScan.templatesLeft)
   const d = diffRanges(buf, out)
-  if (!d.sameLength) { log.error('binary: 长度变了（等长不变式破了）'); return { changed: false, reason: 'length-changed' } }
+  if (!d.sameLength) { log.error('binary: panjang file berubah (melanggar invariant panjang-byte identik)'); return { changed: false, reason: 'length-changed' } }
   const outside = changesWithin(d, plan.edits)
-  if (outside.length) { log.warn('binary: 改了计划外区间 ' + outside.length + ' 处') }
+  if (outside.length) { log.warn('binary: terdapat ' + outside.length + ' perubahan di luar rentang rencana') }
 
-  // 原件：未装甲时先存（内容寻址）；已装甲则保持原原件
+  // Simpan berkas asli ke gudang SHA-256 sebelum menimpa
   if (!g.armored) {
     refreshStaleOriginal(cfg, cfg.binaryPath, marker)
     origKey = saveOriginal(cfg, cfg.binaryPath, buf, { why: 'pre-binary' }).key
@@ -182,36 +182,36 @@ export function install(cfg, { apply = false, profile, force = false, forceForei
   const tmp = cfg.binaryPath + '.new'
   atomicWrite(tmp, out)
 
-  // 落盘前先证明这个 exe 还能跑起来（--stamp 是宿主自带的构建信息开关）
+  // Uji --stamp pada berkas sementara sebelum menukar biner aktif
   const st = stampCheck(tmp)
   if (!st.ok) {
-    log.error('binary: --stamp 自检失败，不替换。' + (st.err || ''))
+    log.error('binary: uji --stamp gagal, batal menukar berkas. ' + (st.err || ''))
     try { rmSync(tmp, { force: true }) } catch {}
     return { changed: false, reason: 'stamp-failed' }
   }
-  log.ok('binary: --stamp 自检通过（' + st.out + '）')
+  log.ok('binary: uji --stamp lulus (' + st.out + ')')
 
   const how = swapInto(cfg, tmp, { force })
   if (how === 'locked') {
-    log.error('binary: 写不进去（language_server 占着 exe）—— 退出 Antigravity 后跑 ensure --apply')
+    log.error('binary: berkas masih terkunci (language_server masih berjalan) — tutup Antigravity lalu jalankan ensure --apply')
     return { changed: false, reason: 'locked', staged: tmp }
   }
-  log.ok(`binary: 已写入（${how}），${applied} 处 / ${d.bytes} 字节`)
+  log.ok(`binary: berhasil ditulis (${how}), ${applied} titik / ${d.bytes} byte`)
 
   const v = verifyBinary(cfg, profile, { planned: { edits: plan.edits, original: buf } })
   if (!v.clean) {
-    log.error('binary: verify 不过 —— 自动还原。' + v.reasons.join(', '))
+    log.error('binary: verify gagal — mengembalikan otomatis. ' + v.reasons.join(', '))
     const orig = origKey ? getOriginal(cfg, origKey) : null
     if (orig) {
       atomicWrite(cfg.binaryPath, orig.buf)
       if (!IS_WIN) { try { chmodSync(cfg.binaryPath, 0o755) } catch {} }
-      log.warn('binary: 已回滚到原件')
+      log.warn('binary: berhasil dikembalikan ke berkas asli')
     }
     return { changed: true, reason: 'verify-failed', reasons: v.reasons }
   }
   writeStamp(cfg, { layers: { binary: { hash: sha256(out), version: profile.hostVersion } } })
   log.ok('binary: verify clean')
-  log.warn('binary: 需要重启 Antigravity 才生效')
+  log.warn('binary: mulai ulang Antigravity agar patch berlaku')
   return { changed: true, edits: applied }
 }
 
@@ -219,7 +219,7 @@ export function rollback(cfg, profile) {
   const marker = profile?.binary?.marker || OWN_MARKER_DEFAULT
   const hit = restoreOriginal(cfg, cfg.binaryPath, marker)
   if (!hit) return { restored: false, reason: 'no-original' }
-  // restoreOriginal 走 atomicWrite：macOS/Linux 上会丢执行位，补回来（macOS bundle 重签在 CLI 层做）
+  // restoreOriginal memakai atomicWrite: di macOS/Linux bit eksekusi hilang, kembalikan (re-sign bundle macOS dilakukan di lapisan CLI)
   if (!IS_WIN) { try { chmodSync(cfg.binaryPath, 0o755) } catch {} }
   clearStamp(cfg)
   return { restored: true }

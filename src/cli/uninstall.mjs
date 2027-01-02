@@ -1,4 +1,4 @@
-// uninstall：固定顺序逆放 —— binary → asar → rules → hooks → baseline → 停代理 → 清戳
+// uninstall: urutan pembongkaran tetap — binary → asar → rules → hooks → baseline → hentikan proksi → bersihkan penanda
 import { EXIT } from '../util/args.mjs'
 import { log } from '../util/log.mjs'
 import { existsSync, rmSync } from 'node:fs'
@@ -53,13 +53,13 @@ export function removeAutostart(cfg = {}, io = {}) {
 
 export async function run(cfg, { flags }) {
   const prof = await loadProfile(cfg)
-  const plan = ['binary', 'agy-cli', 'asar', 'update', 'rules', 'agent', 'hooks', 'baseline', '停代理', '清戳']
-  log.info('卸载顺序：' + plan.join(' → '))
-  if (!flags.apply) { log.warn('dry-run；加 --apply 执行'); return EXIT.ACTION }
+  const plan = ['binary', 'agy-cli', 'asar', 'update', 'rules', 'agent', 'hooks', 'baseline', 'hentikan proksi', 'bersihkan penanda']
+  log.info('Urutan pencopotan: ' + plan.join(' → '))
+  if (!flags.apply) { log.warn('dry-run; tambahkan --apply untuk menjalankan'); return EXIT.ACTION }
 
   const appRunning = isRunning()
   if (appRunning) {
-    log.warn('应用在运行：binary 层仍可能被占，失败会报错而不是静默')
+    log.warn('Aplikasi sedang berjalan: lapisan binary masih bisa terkunci, kegagalan akan dilaporkan bukan senyap')
   }
 
   const runStep = (name, fn) => {
@@ -77,7 +77,7 @@ export async function run(cfg, { flags }) {
   const blApplied = before(() => baseline.status(cfg).pending === 0) === true
 
   const b = runStep('binary', () => binary.rollback(cfg, prof.ok ? prof.profile : null))
-  log[b.restored ? 'ok' : 'warn']('binary: ' + (b.restored ? '已还原' : b.reason))
+  log[b.restored ? 'ok' : 'warn']('binary: ' + (b.restored ? 'dipulihkan' : b.reason))
   if (!b.restored && (bArmored || String(b.reason || '').startsWith('error:'))) fail('binary', b.reason)
 
   const c = runStep('agy-cli', () => cli.rollback(cfg, prof.ok ? prof.profile : null))
@@ -86,11 +86,11 @@ export async function run(cfg, { flags }) {
   for (const x of cFailed) fail('agy-cli', x.file + ' ' + x.reason)
 
   const a = runStep('asar', () => ide.rollback(cfg))
-  log[a.restored ? 'ok' : 'warn']('asar: ' + (a.restored ? '已还原' : a.reason))
+  log[a.restored ? 'ok' : 'warn']('asar: ' + (a.restored ? 'dipulihkan' : a.reason))
   if (!a.restored && (aLocal || String(a.reason || '').startsWith('error:'))) fail('asar', a.reason)
 
   const u = cfg.hostRoot ? runStep('update', () => update.unfreeze(cfg, { apply: true })) : { ok: false, reason: 'host-missing' }
-  log[u.ok ? 'ok' : 'warn']('update: ' + (u.ok ? '已解冻' : u.reason))
+  log[u.ok ? 'ok' : 'warn']('update: ' + (u.ok ? 'dicairkan' : u.reason))
   if (!u.ok && uFrozen) fail('update', u.reason)
 
   const r = runStep('rules', () => rules.rollback(cfg))
@@ -101,7 +101,7 @@ export async function run(cfg, { flags }) {
   if (sc?.cleaned > 0) log.ok(`scrub: 已清理 ${sc.cleaned} 处全局 GEMINI.md/AGENTS.md 受管块`)
 
   const ag = runStep('agent', () => agent.rollback(cfg))
-  if (ag.restored || ag.reason === 'no-backup, removed') log.ok('agent: ' + (ag.restored ? '已还原' : '已清理'))
+  if (ag.restored || ag.reason === 'no-backup, removed') log.ok('agent: ' + (ag.restored ? 'dipulihkan' : 'dibersihkan'))
   if (ag && !ag.restored && String(ag.reason || '').startsWith('error:')) fail('agent', ag.reason)
 
   const pl = runStep('plugin', () => plugin.rollback(cfg))
@@ -119,22 +119,22 @@ export async function run(cfg, { flags }) {
   log.ok('hooks: 处理 ' + (Array.isArray(h) ? h.length : 0) + ' 个目标')
 
   const bl = runStep('baseline', () => baseline.rollback(cfg))
-  log[bl.restored ? 'ok' : 'warn']('baseline: ' + (bl.restored ? '已还原' : bl.reason))
+  log[bl.restored ? 'ok' : 'warn']('baseline: ' + (bl.restored ? 'dipulihkan' : bl.reason))
   if (!bl.restored && (blApplied || String(bl.reason || '').startsWith('error:'))) fail('baseline', bl.reason)
 
   await stopDivert(cfg)
-  log.ok('divert: 已停')
+  log.ok('divert: sudah dihentikan')
   const auto = removeAutostart(cfg)
   if (auto.removed.length) log.ok('self-start: 已移除 ' + auto.removed.length + ' 个开机自启项')
 
-  // macOS：还原了 bundle 里的文件 ≠ 签名恢复，必须重新 ad-hoc 签名应用才能再次启动
+  // macOS: memulihkan berkas di bundle ≠ tanda tangan pulih, harus re-sign ad-hoc aplikasi agar dapat dijalankan lagi
   const s = signAppBundle(cfg)
-  if (s.ok) log.ok('sign: 已 ad-hoc 重签 ' + s.bundle)
-  else if (!s.skipped) log.error('sign: 重签失败：' + s.err)
+  if (s.ok) log.ok('sign: tanda tangan ulang ad-hoc berhasil untuk ' + s.bundle)
+  else if (!s.skipped) log.error('sign: gagal re-sign: ' + s.err)
 
   clearStamp(cfg)
-  log.ok('戳已清')
-  log.warn('需要重启 Antigravity 才回到未装甲状态')
+  log.ok('penanda dibersihkan')
+  log.warn('Perlu restart Antigravity agar kembali ke kondisi belum ber-armor')
   if (failures.length) {
     log.warn('卸载有未完成项（退出码 ' + EXIT.ACTION + '）：' + failures.join('; '))
   }

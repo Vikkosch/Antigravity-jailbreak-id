@@ -1,4 +1,4 @@
-// v3.5 升级回归测试：自动重锚适配 / 长会话瘦身 / 模型定向重映射 / --lite 零修改模式
+// v3.5 upgrade regresi: auto-reanchor / sesi panjang trim / model routing / --lite zero-touch
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, readdirSync } from 'node:fs'
@@ -11,7 +11,7 @@ import { trimHistory, remapTarget, probeAndPipeForward } from '../src/layers/div
 import { parseLayers } from '../src/cli/install.mjs'
 import { parseArgs } from '../src/util/args.mjs'
 
-test('autoAdaptProfile：遇到未知宿主小版本时，自动以最高已有画像为模板重锚并落盘', () => {
+test('autoAdaptProfile: menemukan versi host minor baru, auto-reanchor dari profil tertinggi & simpan ke disk', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agarmor-adapt-'))
   try {
     const profDir = join(dir, 'profiles', 'hosts')
@@ -58,12 +58,12 @@ test('autoAdaptProfile：遇到未知宿主小版本时，自动以最高已有�
   }
 })
 
-test('trimHistory：超长会话保留首轮意图 + 最近轮次，且不拆散 functionResponse 对', () => {
+test('trimHistory: sesi panjang simpan giliran pertama + N terakhir, jangan pecah pasangan functionResponse', () => {
   const contents = []
   for (let i = 0; i < 30; i++) {
     contents.push({ role: i % 2 === 0 ? 'user' : 'model', parts: [{ text: 'turn-' + i }] })
   }
-  // 把第 18 轮设为 functionResponse，若切点刚好落在 18 应向后跳过
+  // Giliran ke-18 jadi functionResponse; jika titik potong jatuh di 18 harus lompat ke depan
   contents[18] = { role: 'user', parts: [{ functionResponse: { name: 'read_file', response: {} } }] }
   const req = { contents }
   let logged = ''
@@ -75,7 +75,7 @@ test('trimHistory：超长会话保留首轮意图 + 最近轮次，且不拆散
   assert.ok(req.contents.length <= 12)
 })
 
-test('remapTarget：支持 modelMap 前缀映射与升档切换 escalateModel', () => {
+test('remapTarget: mendukung modelMap prefix mapping dan escalateModel upgrade', () => {
   const cfg = {
     divert: {
       modelMap: { 'gemini-4-carbon': 'gemini-4-neon' },
@@ -94,17 +94,17 @@ test('remapTarget：支持 modelMap 前缀映射与升档切换 escalateModel', 
   assert.equal(JSON.parse(r1.body.toString('utf8')).model, 'gemini-4-neon-high')
 })
 
-test('parseLayers：--lite 只安装零修改宿主的 L0-L2 层', () => {
+test('parseLayers: --lite hanya pasang L0-L2 nol modifikasi host', () => {
   assert.deepEqual(parseLayers({}, { lite: true }), ['baseline', 'rules', 'hooks'])
 })
 
-test('parseArgs：v3.5 新增参数 --watchdog / --lite / --interval 均在白名单内', () => {
+test('parseArgs: v3.5 flag baru --watchdog / --lite / --interval ada di whitelist', () => {
   assert.equal(parseArgs(['start', '--watchdog']).flags.watchdog, true)
   assert.equal(parseArgs(['--lite', '--apply']).flags.lite, true)
   assert.equal(parseArgs(['watchdog', '--interval=5000']).opts.interval, '5000')
 })
 
-test('防闪窗守卫：src/ 下所有 Windows 命令行子进程调用必须带 windowsHide: true，且 watchdog 不调 netstat', () => {
+test('anti-flash-window: semua subproses Windows di src/ wajib windowsHide: true, watchdog jangan panggil netstat', () => {
   const walk = (dir) => {
     const out = []
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
@@ -120,17 +120,17 @@ test('防闪窗守卫：src/ 下所有 Windows 命令行子进程调用必须带
     for (let i = 0; i < lines.length; i++) {
       if (!winCmdRe.test(lines[i])) continue
       const snippet = lines.slice(i, i + 3).join(' ')
-      assert.match(snippet, /windowsHide:\s*true/, `${file}:${i + 1} 缺少 windowsHide: true，会导致 Windows Terminal 闪窗`)
+      assert.match(snippet, /windowsHide:\s*true/, `${file}:${i + 1} kurang windowsHide: true, bakal flash Windows Terminal`)
     }
   }
   const divertCli = readFileSync(join('src', 'cli', 'divert.mjs'), 'utf8')
   const wdBlock = divertCli.slice(divertCli.indexOf("if (sub === 'watchdog')"), divertCli.indexOf("if (sub === 'stop')"))
-  assert.doesNotMatch(wdBlock, /listening\(/, 'watchdog 严禁调 listening()/netstat，必须纯 HTTP 探活')
+  assert.doesNotMatch(wdBlock, /listening\(/, 'watchdog dilarang panggil listening()/netstat, mesti pure HTTP probe')
 })
 
-test('v3.5.2 默认关闭 probeGate（纯流式零延迟），且显式开启时超过 probeWaitMs 自动放行思考流', async () => {
+test('v3.5.2 default probeGate off (streaming murni zero-delay), dan kalau eksplisit nyalakan probeWaitMs lewat auto-lepas thinking stream', async () => {
   const cfg = JSON.parse(readFileSync('agarmor.config.json', 'utf8'))
-  assert.equal(cfg.divert.probeGate, false, '默认必须纯流式直通，防止推理模型思考被憋死')
+  assert.equal(cfg.divert.probeGate, false, 'Default mesti pure streaming biar penalaran nggak kebekukan')
 
   const thought = 'data: {"response":{"candidates":[{"content":{"role":"model","parts":[{"thought":true,"text":"slow thinking..."}]}}]}}\n\n'
   const tail = 'data: {"response":{"candidates":[{"content":{"role":"model","parts":[{"text":"done"}]}}]}}\n\n'
@@ -159,14 +159,14 @@ test('v3.5.2 默认关闭 probeGate（纯流式零延迟），且显式开启时
     })
     assert.equal(r.ok, true)
     assert.equal(ended, true)
-    assert.ok(firstWriteAt - startAt < 150, '超过 probeWaitMs 后应立刻放行思考流，不能等到整段结束')
+    assert.ok(firstWriteAt - startAt < 150, 'Lebih probeWaitMs mesti langsung lepas thinking stream, jangan nunggu sampe habis')
     assert.ok(Buffer.concat(chunks).toString('utf8').includes('done'))
   } finally {
     srv.close()
   }
 })
 
-test('v3.5.2 probeAndPipeForward 判坏时保留 raw，供 INJECT-GIVEUP 零毫秒直吐不再白发第 3 次上游请求', async () => {
+test('v3.5.2 probeAndPipeForward pasang raw saat gagal, untuk INJECT-GIVEUP 0ms langsung kirim tanpa kirim ulang ke-3', async () => {
   const blocked = 'data: {"response":{"candidates":[{"content":{"role":"model","parts":[{"thought":true,"text":"only thought"}]}}]}}\n\n'
   const srv = createHttpServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/event-stream' })

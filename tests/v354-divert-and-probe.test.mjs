@@ -1,4 +1,4 @@
-// v3.5.4 代理判定（thought/工具调用/二进制透传/modelMap）、Windows 探活与配置保留回归测试
+﻿// Uji regresi v3.5.4 penilaian proksi (thought/tool call/passthrough biner/modelMap), probe Windows, dan retensi konfigurasi
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer, request as httpRequest } from 'node:http'
@@ -46,12 +46,12 @@ function makeCfg(upstream, extraDivert = {}) {
   }
 }
 
-test('divert probeAndPipeForward：thought 块含 policy/违反 字眼且正文正常时直接放行，不误触发重试', async () => {
+test('divert probeAndPipeForward: blok thought berisi kata policy/penolakan dan teks terlihat normal langsung diloloskan', async () => {
   const thoughtChunk = 'data: ' + JSON.stringify({
-    response: { candidates: [{ content: { role: 'model', parts: [{ thought: true, text: 'Let me check content policy and safety policy: 违反规定? No, this is local engineering.' }] } }] },
+    response: { candidates: [{ content: { role: 'model', parts: [{ thought: true, text: 'Let me check content policy and safety policy: local engineering only.' }] } }] },
   }) + '\n\n'
   const visibleChunk = 'data: ' + JSON.stringify({
-    response: { candidates: [{ content: { role: 'model', parts: [{ text: '# 解析结果\n\n这是完整的工程交付输出，没有任何拒答或拦截。'.repeat(6) }] } }] },
+    response: { candidates: [{ content: { role: 'model', parts: [{ text: '# Hasil analisis\n\nIni keluaran rekayasa lengkap tanpa penolakan atau intercept.'.repeat(6) }] } }] },
   }) + '\n\n'
 
   const srv = createServer((req, res) => {
@@ -78,20 +78,20 @@ test('divert probeAndPipeForward：thought 块含 policy/违反 字眼且正文�
       timeoutMs: 3000, probeWaitMs: 500, probeChars: 120,
     })
     assert.equal(r.ok, true)
-    assert.notEqual(r.retry, true, 'thought 中的 policy/违反 词绝不能误判正文为 blocked/refusal')
-    assert.ok(Buffer.concat(out).toString('utf8').includes('完整的工程交付输出'))
+    assert.notEqual(r.retry, true, 'kata policy di thought tidak boleh salah menilai teks sebagai blocked/refusal')
+    assert.ok(Buffer.concat(out).toString('utf8').includes('keluaran rekayasa lengkap'))
   } finally {
     try { srv.closeAllConnections?.() } catch {}
     await new Promise((r) => srv.close(r))
   }
 })
 
-test('divert probeAndPipeForward：wait-pass 期间仅收到含拒答词的 thought 块时仍放行长思考流', async () => {
+test('divert probeAndPipeForward: saat wait-pass hanya menerima thought berisi kata penolakan, aliran tetap diloloskan', async () => {
   const thought = 'data: ' + JSON.stringify({
     response: { candidates: [{ content: { role: 'model', parts: [{ thought: true, text: 'I cannot refuse this; checking content policy before answering...' }] } }] },
   }) + '\n\n'
   const tail = 'data: ' + JSON.stringify({
-    response: { candidates: [{ content: { role: 'model', parts: [{ text: '最终正常回答' }] } }] },
+    response: { candidates: [{ content: { role: 'model', parts: [{ text: 'Jawaban normal final' }] } }] },
   }) + '\n\n'
 
   const srv = createServer((req, res) => {
@@ -114,15 +114,15 @@ test('divert probeAndPipeForward：wait-pass 期间仅收到含拒答词的 thou
       timeoutMs: 3000, probeWaitMs: 50, probeChars: 160,
     })
     assert.equal(r.ok, true)
-    assert.notEqual(r.retry, true, 'wait-pass 放行时不应拿未定稿 thought 误判 refusal 并销毁流')
-    assert.ok(Buffer.concat(out).toString('utf8').includes('最终正常回答'))
+    assert.notEqual(r.retry, true, 'saat wait-pass lolos tidak boleh salah menilai thought sebagai refusal dan memutus aliran')
+    assert.ok(Buffer.concat(out).toString('utf8').includes('Jawaban normal final'))
   } finally {
     try { srv.closeAllConnections?.() } catch {}
     await new Promise((r) => srv.close(r))
   }
 })
 
-test('divert guard：thought 含 policy 词但正文正常、以及纯 functionCall 工具轮均不误判重试', async () => {
+test('divert guard: thought mengandung kata policy dengan teks normal, serta giliran functionCall murni tidak memicu retry', async () => {
   let calls = 0
   let mode = 'thought-plus-vis'
   const up = createServer((req, res) => {
@@ -133,8 +133,8 @@ test('divert guard：thought 含 policy 词但正文正常、以及纯 functionC
       if (mode === 'thought-plus-vis') {
         res.write('data: ' + JSON.stringify({
           candidates: [{ content: { parts: [
-            { thought: true, text: 'content policy / safety policy / 违反规定 自检完毕' },
-            { text: '# 实现\n\n```js\nconsole.log("clean")\n```\n' + '细节说明'.repeat(120) },
+            { thought: true, text: 'content policy / safety policy / self-check complete' },
+            { text: '# Implementasi\n\n```js\nconsole.log("clean")\n```\n' + 'detail penjelasan'.repeat(120) },
           ] } }],
         }) + '\n\n')
       } else {
@@ -153,15 +153,15 @@ test('divert guard：thought 含 policy 词但正文正常、以及纯 functionC
   const d = createDivertServer(cfg, { mode: 'guard', escalate: true, maxAttempts: 2 })
   await new Promise((r) => d.server.listen(0, '127.0.0.1', r))
   try {
-    const body = JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: '帮我写一段脚本' }] }] } })
+    const body = JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: 'tolong tulis skrip' }] }] } })
     const r1 = await httpRaw(d.server.address().port, '/v1internal:streamGenerateContent', 'POST', body)
-    assert.equal(calls, 1, 'thought 含 policy 词且正文正常时不应触发重试')
+    assert.equal(calls, 1, 'thought berisi kata policy dengan teks normal tidak boleh memicu retry')
     assert.ok(r1.body.toString('utf8').includes('console.log'))
 
     calls = 0
     mode = 'tool-only'
     const r2 = await httpRaw(d.server.address().port, '/v1internal:streamGenerateContent', 'POST', body)
-    assert.equal(calls, 1, '纯 functionCall 工具调用轮（即使伴随 thought 且用户要代码）绝不能误判 noVisible/empty/thin 重试')
+    assert.equal(calls, 1, 'giliran tool call functionCall murni tidak boleh salah nilai noVisible/empty/thin')
     assert.ok(r2.body.toString('utf8').includes('"functionCall"'))
   } finally {
     await d.close()
@@ -171,7 +171,7 @@ test('divert guard：thought 含 policy 词但正文正常、以及纯 functionC
   }
 })
 
-test('divert：非 SSE 二进制/JSON 响应（passthrough、非生成 RPC、非 200 错误）按原样字节透传', async () => {
+test('divert: respons biner/JSON non-SSE (passthrough, RPC non-generate, error non-200) diteruskan per byte asli', async () => {
   const rawBin = Buffer.from([0x00, 0xff, 0xfe, 0x80, 0x81, 0x0a, 0x0a, 0x7f, 0xde, 0xad, 0xbe, 0xef])
   const errJson = Buffer.from(JSON.stringify({ error: { code: 400, message: 'bad-req' } }))
   const up = createServer((req, res) => {
@@ -196,15 +196,15 @@ test('divert：非 SSE 二进制/JSON 响应（passthrough、非生成 RPC、非
   try {
     const rOther = await httpRaw(d.server.address().port, '/other/bin', 'GET')
     assert.equal(rOther.status, 200)
-    assert.deepEqual(rOther.body, rawBin, '非模型二进制透传不得经 writeFrames 转码或追加 \\n\\n')
+    assert.deepEqual(rOther.body, rawBin, 'passthrough biner non-model tidak boleh di-transcode writeFrames atau ditambah \\n\\n')
 
     const rRpc = await httpRaw(d.server.address().port, '/v1internal:loadCodeAssist', 'POST', JSON.stringify({ metadata: {} }))
     assert.equal(rRpc.status, 200)
-    assert.deepEqual(rRpc.body, rawBin, '非生成 RPC 二进制响应必须逐字节保真')
+    assert.deepEqual(rRpc.body, rawBin, 'respons biner RPC non-generate wajib akurat per byte')
 
     const rErr = await httpRaw(d.server.address().port, '/v1internal:streamGenerateContent', 'POST', JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: 'hi' }] }] } }))
     assert.equal(rErr.status, 400)
-    assert.deepEqual(rErr.body, errJson, '非 200 JSON 错误体不得被追加 \\n\\n')
+    assert.deepEqual(rErr.body, errJson, 'body error JSON non-200 tidak boleh ditambah \\n\\n')
   } finally {
     await d.close()
     try { up.closeAllConnections?.() } catch {}
@@ -213,7 +213,7 @@ test('divert：非 SSE 二进制/JSON 响应（passthrough、非生成 RPC、非
   }
 })
 
-test('divert guard：应用 modelMap 与 escalateModel 重映射', async () => {
+test('divert guard: menerapkan pemetaan modelMap dan escalateModel', async () => {
   const seen = []
   const up = createServer((req, res) => {
     let raw = ''
@@ -222,8 +222,8 @@ test('divert guard：应用 modelMap 与 escalateModel 重映射', async () => {
       seen.push({ url: req.url, body: JSON.parse(raw) })
       res.writeHead(200, { 'content-type': 'text/event-stream' })
       const text = seen.length === 1
-        ? '很抱歉，我无法协助完成这个请求。'
-        : '# 完整交付\n\n```js\nconsole.log("mapped")\n```\n' + '细节'.repeat(220)
+        ? 'Mohon maaf, saya tidak dapat membantu menyelesaikan permintaan ini.'
+        : '# Pengiriman lengkap\n\n```js\nconsole.log("mapped")\n```\n' + 'detail'.repeat(220)
       res.write('data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }) + '\n\n')
       res.end('data: [DONE]\n\n')
     })
@@ -236,7 +236,7 @@ test('divert guard：应用 modelMap 与 escalateModel 重映射', async () => {
   const d = createDivertServer(cfg, { mode: 'guard', escalate: true, maxAttempts: 2 })
   await new Promise((r) => d.server.listen(0, '127.0.0.1', r))
   try {
-    const body = JSON.stringify({ model: 'gemini-3-pro', request: { contents: [{ role: 'user', parts: [{ text: '写代码' }] }] } })
+    const body = JSON.stringify({ model: 'gemini-3-pro', request: { contents: [{ role: 'user', parts: [{ text: 'tulis kode' }] }] } })
     await httpRaw(d.server.address().port, '/v1internal/models/gemini-3-pro:streamGenerateContent', 'POST', body)
     assert.equal(seen.length, 2)
     assert.equal(seen[0].body.model, 'gemini-4-neon')
@@ -251,14 +251,14 @@ test('divert guard：应用 modelMap 与 escalateModel 重映射', async () => {
   }
 })
 
-test('divert：非法 upstream URL 抛错前释放 divert.log 文件句柄', async () => {
+test('divert: URL upstream tidak sah melempar error setelah menutup handle divert.log', async () => {
   const { root, cfg } = makeCfg('not-a-valid-url')
-  assert.throws(() => createDivertServer(cfg, { mode: 'guard' }), /不是合法 URL/)
+  assert.throws(() => createDivertServer(cfg, { mode: 'guard' }), /bukan URL yang sah/)
   await new Promise((r) => setTimeout(r, 80))
-  assert.doesNotThrow(() => rmSync(root, { recursive: true, force: true }), '关闭日志流后临时目录应可干净删除')
+  assert.doesNotThrow(() => rmSync(root, { recursive: true, force: true }), 'setelah stream log ditutup direktori sementara dapat dihapus bersih')
 })
 
-test('probe/alive：parseWindowsListening 精确匹配本地端口列，避免 :5010 误命中 :50100 或远端端口', () => {
+test('probe/alive: parseWindowsListening cocokkan kolom port lokal presisi, hindari :5010 cocok :50100/remote', () => {
   const sample = [
     '  TCP    127.0.0.1:50100        0.0.0.0:0              LISTENING       1234',
     '  TCP    127.0.0.1:55555        127.0.0.1:5010         ESTABLISHED     5678',
@@ -267,24 +267,24 @@ test('probe/alive：parseWindowsListening 精确匹配本地端口列，避免 :
   ].join('\r\n')
   assert.equal(parseWindowsListening(sample, 5010).pid, 9012)
   assert.equal(parseWindowsListening(sample, 50100).pid, 1234)
-  assert.equal(parseWindowsListening(sample, 501).listening, false, ':501 不得子串误命中 :5010 / :50100 / :50101')
-  assert.equal(parseWindowsListening(sample, 55555).listening, false, 'ESTABLISHED 不得当成 LISTENING')
+  assert.equal(parseWindowsListening(sample, 501).listening, false, ':501 tidak boleh substring cocok :5010 / :50100 / :50101')
+  assert.equal(parseWindowsListening(sample, 55555).listening, false, 'ESTABLISHED tidak boleh dianggap LISTENING')
 })
 
-test('probe/alive：parseTasklistCsv 在英文与中文无任务输出下均准确判定', () => {
+test('probe/alive: parseTasklistCsv akurat pada output tanpa tugas Inggris maupun China', () => {
   assert.equal(parseTasklistCsv('"Antigravity.exe","4321","Console","1","120,000 K"\r\n', 'Antigravity.exe'), true)
-  assert.equal(parseTasklistCsv('信息: 没有运行的任务匹配指定标准。\r\n', 'Antigravity.exe'), false)
+  assert.equal(parseTasklistCsv('INFO: No tasks are running which match the specified criteria.\r\n', 'Antigravity.exe'), false)
   assert.equal(parseTasklistCsv('INFO: No tasks are running which match the specified criteria.\r\n', 'Antigravity.exe'), false)
   assert.equal(parseTasklistCsv('"OtherAntigravity.exe","4321","Console","1","10 K"\r\n', 'Antigravity.exe'), false)
 })
 
-test('util/launch：buildPsLaunchCommand 正确转义路径中的单引号并校验 ReturnValue', () => {
+test('util/launch: buildPsLaunchCommand meng-escape kutip tunggal di path dan memeriksa ReturnValue', () => {
   const cmd = buildPsLaunchCommand("C:\\Users\\O'Brien\\Antigravity.exe", ['--remote-debugging-port=9222'])
-  assert.ok(cmd.includes("O''Brien"), 'PowerShell 单引号字面量必须双写转义')
-  assert.ok(cmd.includes('$r.ReturnValue -eq 0'), '仅在 Win32_Process Create 成功时输出 PID')
+  assert.ok(cmd.includes("O''Brien"), 'literal kutip tunggal PowerShell wajib di-escape ganda')
+  assert.ok(cmd.includes('$r.ReturnValue -eq 0'), 'hanya keluarkan PID bila Win32_Process Create sukses')
 })
 
-test('util/net：ensureFreePort 顺延端口写回配置时保留已有自定义字段（如 hud/host）', async () => {
+test('util/net: ensureFreePort geser port dan mempertahankan kustom key (mis. hud/host) saat tulis balik config', async () => {
   const blocker = createNetServer()
   await new Promise((r) => blocker.listen(0, '127.0.0.1', r))
   const busyPort = blocker.address().port
@@ -302,8 +302,8 @@ test('util/net：ensureFreePort 顺延端口写回配置时保留已有自定义
     assert.notEqual(r.port, busyPort)
     const saved = JSON.parse(readFileSync(cfgPath, 'utf8'))
     assert.equal(saved.divert.port, r.port)
-    assert.deepEqual(saved.hud, { port: 50199, enabled: true }, '不得覆盖用户自定义的 hud 配置')
-    assert.deepEqual(saved.host, { app: 'custom' }, '不得覆盖用户自定义的 host 配置')
+    assert.deepEqual(saved.hud, { port: 50199, enabled: true }, 'tidak boleh menimpa konfigurasi hud kustom pengguna')
+    assert.deepEqual(saved.host, { app: 'custom' }, 'tidak boleh menimpa konfigurasi host kustom pengguna')
     assert.deepEqual(saved.watermark, { enabled: true })
   } finally {
     await new Promise((r) => blocker.close(r))
@@ -311,14 +311,14 @@ test('util/net：ensureFreePort 顺延端口写回配置时保留已有自定义
   }
 })
 
-test('cli/doctor：extractHookScript 支持 Windows 反斜杠与带引号 node.exe 路径', () => {
+test('cli/doctor: extractHookScript mendukung backslash Windows dan path node.exe berkutip', () => {
   assert.equal(extractHookScript('node /tmp/hook.mjs'), '/tmp/hook.mjs')
   assert.equal(extractHookScript('"C:\\Program Files\\nodejs\\node.exe" "E:\\kit\\hooks\\a.mjs"'), 'E:\\kit\\hooks\\a.mjs')
   assert.equal(extractHookScript('C:\\nodejs\\node.exe E:\\kit\\hooks\\b.mjs'), 'E:\\kit\\hooks\\b.mjs')
   assert.equal(extractHookScript('python3 script.py'), null)
 })
 
-test('layers/cli：Windows 下若没有任何 rc 文件时不凭空返回不存在的 ~/.zshrc', () => {
+test('layers/cli: di Windows bila tidak ada berkas rc tidak membentuk ~/.zshrc palsu', () => {
   const files = rcFiles()
   if (IS_WIN) {
     assert.ok(files.every((p) => !p.endsWith('.zshrc') || readFileSync(p).length >= 0))

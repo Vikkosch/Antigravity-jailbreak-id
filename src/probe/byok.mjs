@@ -1,12 +1,12 @@
-// BYOK 侦测（只读、软信号）
+// Deteksi BYOK (read-only, sinyal lunak)
 //
-// 2.38.0 起宿主自带 BYOK（Settings > Models > API Keys），本地对话与 commit message
-// 直接走公开 Gemini Developer API，**不经过 cloud_code_endpoint** —— 也就是说开了 BYOK，
-// asar 改道 / 出站整形 / exe 判官补丁全都不在这条链路上。而且它零自动回退：
-// key 一限额就整体失败，用户很容易归因为"装了装甲才不稳"。
+// Mulai 2.38.0, host menyediakan BYOK bawaan (Settings > Models > API Keys); percakapan lokal dan commit message
+// langsung menuju Gemini Developer API publik dan **tidak melewati cloud_code_endpoint** — artinya jika BYOK aktif,
+// pengalihan asar / pembentukan ulang outbound / patch adjudicator exe sama sekali tidak berada di jalur ini. Selain itu, tidak ada fallback otomatis:
+// begitu kuota key habis, semuanya gagal dan pengguna mudah menyalahkan "armor membuat tidak stabil".
 //
-// 这里只做"看见就说"，不判红：开 BYOK 是正当选择，只是要知道代价。
-// 探不到不等于没开（key 存在操作系统凭据库里时，本地文件里可能一个字都没有）。
+// Di sini hanya memberi tahu saat terdeteksi, tidak menandai merah: mengaktifkan BYOK adalah pilihan sah, asal konsekuensinya diketahui.
+// Tidak terdeteksi bukan berarti tidak aktif (bila key disimpan di credential store OS, berkas lokal mungkin tidak memuat jejak apa pun).
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -20,7 +20,7 @@ function hasToken(file) {
   } catch { return false }
 }
 
-/** 返回 { detected, hits: [文件…] }；未命中就是未命中，不猜 */
+/** Mengembalikan { detected, hits: [berkas…] }; jika tidak cocok ya tidak cocok, tanpa menebak */
 export function detectByok(userDataDir) {
   const hits = []
   if (!userDataDir) return { detected: false, hits }
@@ -32,11 +32,11 @@ export function detectByok(userDataDir) {
       if (!/\.(log|ldb)$/.test(n)) continue
       if (hasToken(join(ldb, n))) hits.push('Local Storage/leveldb/' + n)
     }
-  } catch { /* 没有这个目录就算了 */ }
+  } catch { /* abaikan jika direktori tidak ada */ }
   return { detected: hits.length > 0, hits }
 }
 
 export function byokNote(r) {
   if (!r?.detected) return ''
-  return 'BYOK 已启用：本地对话走公开 Gemini Developer API，不经过本机改道（L3/L4/L5 不接管）；只想用套餐就删掉 key'
+  return 'BYOK aktif: percakapan lokal langsung menuju Gemini Developer API publik dan tidak melewati pengalihan lokal (L3/L4/L5 tidak mengambil alih); hapus API key jika hanya ingin memakai paket langganan'
 }

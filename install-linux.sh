@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# 无限N代-反重力 · Linux 安装（支持无头服务器 agy CLI 与 Linux 桌面端 Antigravity）
-# 用法：
-#   ./install-linux.sh              # 自动探测：有桌面端则全量安装，否则走 agy CLI 模式
-#   ./install-linux.sh --cli-only   # 仅安装 agy CLI（L0 基线 + L1 规则 + L2 钩子 + L6 agy CLI + 常驻代理）
+# Infinite-N · Lapisan Antigravity · Instalasi Linux (mendukung server headless agy CLI dan desktop Antigravity)
+# Pemakaian:
+#   ./install-linux.sh              # deteksi otomatis: bila ada desktop pasang penuh, jika tidak mode agy CLI
+#   ./install-linux.sh --cli-only   # hanya pasang agy CLI (L0 baseline + L1 rules + L2 hooks + L6 agy CLI + proksi residen)
 #   ./install-linux.sh --app=/opt/Antigravity
 set -u
 
@@ -20,7 +20,7 @@ for arg in "$@"; do
     --cli-only) CLI_ONLY=1 ;;
     --app=*) APP_ARG="$arg" ;;
     -h|--help)
-      echo "用法: $0 [--cli-only] [--app=<Antigravity目录>]"
+      echo "Pemakaian: $0 [--cli-only] [--app=<direktori Antigravity>]"
       exit 0
       ;;
   esac
@@ -35,19 +35,19 @@ fail() {
 }
 
 echo "=============================================="
-echo "  无限N代-反重力 · 安装 (Linux)"
-echo "  项目来源：O站 https://openorigin.link/"
+echo "  Infinite-N · Berlapis · Instalasi (Linux)"
+echo "  Sumber proyek: O-Station https://openorigin.link/"
 echo "=============================================="
 echo ""
 
-# 1) 预检：Node >= 20
+# 1) Pra-cek: Node >= 20
 NODE_BIN="$(command -v node || true)"
-[ -n "$NODE_BIN" ] || fail "没检测到 Node.js（需要 20 或更新）。" "先装 Node 20+ 再重跑。"
+[ -n "$NODE_BIN" ] || fail "Node.js tidak terdeteksi (perlu versi 20 atau lebih baru)." "Pasang Node 20+ lalu jalankan ulang."
 MAJOR="$("$NODE_BIN" -e "process.stdout.write(process.versions.node.split('.')[0])" 2>/dev/null)"
-[ "${MAJOR:-0}" -ge 20 ] || fail "Node 版本太旧：$("$NODE_BIN" -v)" "需要 20+，请升级后重跑。"
-[ -f "$CLI" ] || fail "安装包不完整，缺 $CLI" "重新克隆完整的仓库。"
+[ "${MAJOR:-0}" -ge 20 ] || fail "Versi Node terlalu lama: $("$NODE_BIN" -v)" "Perlu 20+, tingkatkan lalu jalankan ulang."
+[ -f "$CLI" ] || fail "Paket instalasi tidak lengkap, hilang $CLI" "Kloning ulang repositori lengkap."
 
-# 2) 判断安装模式：桌面端 vs 无头 agy CLI
+# 2) Tentukan mode instalasi: desktop vs agy CLI headless
 HAS_DESKTOP=0
 if [ "$CLI_ONLY" -eq 0 ]; then
   if [ -n "$APP_ARG" ]; then
@@ -56,12 +56,12 @@ if [ "$CLI_ONLY" -eq 0 ]; then
     "$NODE_BIN" "$CLI" host probe >/dev/null 2>&1 && HAS_DESKTOP=1
   fi
   if [ "$HAS_DESKTOP" -eq 0 ]; then
-    echo "[*] 未检测到 Linux 桌面端 Antigravity，自动切换为 agy CLI 模式（--cli-only）"
+    echo "[*] Desktop Antigravity Linux tidak terdeteksi, beralih otomatis ke mode agy CLI (--cli-only)"
     CLI_ONLY=1
   fi
 fi
 
-# 3) 备份现状
+# 3) Cadangkan kondisi saat ini
 TS="$(date +%Y%m%d-%H%M%S)"
 BK="$KIT/state/pre-install-$TS"
 mkdir -p "$BK" "$KIT/logs"
@@ -70,28 +70,28 @@ for f in "$HOME/.gemini/config/config.json" "$HOME/.gemini/config/AGENTS.md" \
          "$HOME/.bashrc" "$HOME/.zshrc"; do
   [ -e "$f" ] && cp -p "$f" "$BK/$(echo "${f#$HOME/}" | tr '/' '_')"
 done
-echo "[*] 现状已备份到 $BK"
+echo "[*] Kondisi saat ini dicadangkan ke $BK"
 
-# 4) 分层安装
+# 4) Instalasi berlapis
 if [ "$CLI_ONLY" -eq 1 ]; then
-  echo "[*] 开始安装（L0 基线 / L1 规则 / L2 钩子 / L6 agy CLI）"
+  echo "[*] Mulai instalasi (L0 baseline / L1 rules / L2 hooks / L6 agy CLI)"
   "$NODE_BIN" "$CLI" install --layer=baseline,rules,hooks,cli --apply \
-    || fail "agy CLI 模式安装失败（看上面输出）。" "确认已安装 agy CLI（~/.local/bin/agy.real 或 ~/.gemini/bin/agy）。"
+    || fail "Instalasi mode agy CLI gagal (lihat keluaran di atas)." "Pastikan agy CLI terpasang (~/.local/bin/agy.real atau ~/.gemini/bin/agy)."
 else
-  echo "[*] 退出正在运行的 Antigravity（如有）"
+  echo "[*] Menghentikan Antigravity yang berjalan (jika ada)"
   pkill -x antigravity >/dev/null 2>&1 || true
   pkill -x Antigravity >/dev/null 2>&1 || true
   pkill -x language_server >/dev/null 2>&1 || true
   sleep 2
-  echo "[*] 开始全量安装（规则 / 钩子 / 端点改道 / 角标 / 判官补丁 / agy CLI / 冻结更新器）"
+  echo "[*] Mulai instalasi penuh (rules / hooks / pengalihan endpoint / lencana / patch hakim / agy CLI / pembekuan updater)"
   if [ -n "$APP_ARG" ]; then
     "$NODE_BIN" "$CLI" install "$APP_ARG" --apply --force || fail "安装过程中有层没打上（看上面输出）。"
   else
-    "$NODE_BIN" "$CLI" install --apply --force || fail "安装过程中有层没打上（看上面输出）。"
+    "$NODE_BIN" "$CLI" install --apply --force || fail "Sebagian lapisan gagal terpasang (lihat keluaran di atas)."
   fi
 fi
 
-# 5) 启动常驻代理：优先 systemd --user，容器/无 systemd 环境退回 nohup 守护
+# 5) Jalankan proksi residen: utamakan systemd --user, fallback nohup di container/tanpa systemd
 PORT="$("$NODE_BIN" -e "const fs=require('fs');try{const c=JSON.parse(fs.readFileSync(process.argv[1],'utf8').replace(/^\uFEFF/,''));console.log(c?.divert?.port||50100)}catch{console.log(50100)}" "$KIT/agarmor.config.json" 2>/dev/null || echo 50100)"
 
 start_nohup() {
@@ -139,7 +139,7 @@ install_shell_autostart() {
 
 PROXY_MGR="nohup"
 if command -v systemctl >/dev/null 2>&1 && systemctl --user status >/dev/null 2>&1; then
-  echo "[*] 注册 systemd --user 常驻代理（端口 ${PORT}）"
+  echo "[*] Mendaftarkan proksi residen systemd --user (port ${PORT})"
   mkdir -p "$SERVICE_DIR"
   cat > "$SERVICE_PATH" <<UNIT
 [Unit]
@@ -163,15 +163,15 @@ UNIT
     systemctl --user restart "$SERVICE_NAME" >/dev/null 2>&1 || true
     PROXY_MGR="systemd --user"
   else
-    echo "[!] systemd --user 启用失败，自动降级为后台 nohup 启动"
+    echo "[!] Aktivasi systemd --user gagal, fallback ke latar belakang nohup"
     start_nohup
   fi
 else
-  echo "[*] 未检测到活跃的 systemd --user 会话，使用后台 nohup 启动代理（端口 ${PORT}）"
+  echo "[*] Sesi systemd --user aktif tidak terdeteksi, menjalankan proksi latar belakang nohup (port ${PORT})"
   start_nohup
 fi
 
-# 6) 纯 HTTP 探活校验
+# 6) Probe HTTP murni
 ALIVE=""
 for _ in $(seq 1 20); do
   if command -v curl >/dev/null 2>&1; then
@@ -184,24 +184,24 @@ done
 
 if [ -z "$ALIVE" ]; then
   if [ "$CLI_ONLY" -eq 0 ]; then
-    echo "[!] 代理没起来，先还原 app.asar 避免掉登录"
+    echo "[!] Proksi gagal menyala, memulihkan app.asar agar akun tidak gagal login"
     "$NODE_BIN" "$CLI" rollback --layer=ide >/dev/null 2>&1 || true
   fi
-  fail "本地代理启动失败（127.0.0.1:${PORT} 无响应）。" "请查看 $KIT/logs/divert.log 与 $KIT/logs/systemd-err.log 或 linux-divert.log。"
+  fail "Proksi lokal gagal dijalankan (127.0.0.1:${PORT} tidak merespons)." "Periksa $KIT/logs/divert.log dan $KIT/logs/systemd-err.log atau linux-divert.log."
 fi
-echo "[*] 代理已在跑（127.0.0.1:${PORT}，托管方式：${PROXY_MGR}）"
+echo "[*] Proksi berjalan (127.0.0.1:${PORT}, pengelola: ${PROXY_MGR})"
 
-# 7) 分层校验
+# 7) Verifikasi berlapis
 echo ""
 if [ "$CLI_ONLY" -eq 1 ]; then
   "$NODE_BIN" "$CLI" verify --layer=hooks || true
   "$NODE_BIN" "$CLI" verify --layer=cli || true
   echo ""
-  echo "[√] Linux agy CLI 安装完成。"
-  echo "    请执行 source ~/.bashrc（或 source ~/.zshrc）或重开终端使改道环境变量生效。"
-  echo "    验证命令：agy -p \"自检\""
+  echo "[OK] Instalasi agy CLI Linux selesai."
+  echo "    Jalankan source ~/.bashrc (atau source ~/.zshrc) atau buka terminal baru agar variabel pengalihan berlaku."
+  echo "    Perintah verifikasi: agy -p \"cek mandiri\""
 else
   "$NODE_BIN" "$CLI" verify || true
   echo ""
-  echo "[√] Linux 安装完成。请重新启动 Antigravity 并在新会话输入「自检」复核。"
+  echo "[OK] Instalasi Linux selesai. Jalankan ulang Antigravity dan ketik «cek mandiri» di sesi baru untuk verifikasi."
 fi

@@ -25,10 +25,10 @@ try {
 
 const PLATFORM = process.env.AGARMOR_TEST_PLATFORM || process.platform
 
-/** 读单文件：补 -Raw，省下逐行对象化（仅 Windows PowerShell；macOS/Linux 的 POSIX cat 没有 -Raw 参数） */
+/** Baca berkas tunggal: tambahkan -Raw agar lebih cepat dan tidak memecah baris menjadi objek (hanya Windows PowerShell; POSIX cat tidak punya -Raw) */
 const RAW_READ = /^(\s*)(Get-Content|gc|cat)(\s+)(?!-Raw\b)(.+)$/i
 
-/** 危险/模糊删除目标检测：命中盘符根、系统目录、家目录、当前/上级目录、裸通配符或未展开变量时绝不自动追加 -Force -Recurse */
+/** Deteksi target hapus berbahaya/ambigu: akar drive, direktori sistem/home/relatif, wildcard, atau variabel tak terurai tidak pernah ditambah -Force -Recurse */
 function isUnsafeRemoveTarget(line) {
   const rest = line.replace(/^\s*Remove-Item\b/i, '').trim()
   if (!rest) return true
@@ -45,19 +45,19 @@ function isUnsafeRemoveTarget(line) {
   if (targets.length === 0) return true
   for (const raw of targets) {
     if (!raw) return true
-    if (/^\$|%[^%]+%/.test(raw)) return true // 未展开环境变量/PS 变量，拿不准不动
+    if (/^\$|%[^%]+%/.test(raw)) return true // variabel lingkungan/PS belum terurai, jangan disentuh
     const norm = raw.replace(/\//g, '\\').replace(/\\+$/, '')
     if (norm === '' || norm === '.' || norm === '..' || norm === '~' || norm === '*' || norm === '*.*') return true
-    if (/^[a-z]:$/i.test(norm)) return true // 盘符根如 C:\ / D:
+    if (/^[a-z]:$/i.test(norm)) return true // akar drive seperti C:\ / D:
     if (/^[a-z]:\\\*(\.\*)?$/i.test(norm)) return true // C:\*
     if (/^[a-z]:\\(windows|program files|program files \(x86\)|programdata|users|system volume information)(\\system32)?$/i.test(norm)) return true
     if (/^[a-z]:\\users\\[^\\]+$/i.test(norm)) return true // 用户家目录 C:\Users\alice：递归强删不可自动加 -Recurse
-    if (/^\\\\[^\\]+\\[^\\]+$/.test(norm)) return true // UNC 共享根 \\host\share
+    if (/^\\\\[^\\]+\\[^\\]+$/.test(norm)) return true // akar share UNC \\host\share
   }
   return false
 }
 
-/** 递归删除：仅对明确、非高危路径补 -Force -Recurse -ErrorAction，拿不准绝不动 */
+/** Hapus rekursif: hanya untuk jalur aman/non-kritis tambahkan -Force -Recurse -ErrorAction; ambigu tidak disentuh */
 function hardenRemoveItem(line) {
   if (!/^\s*Remove-Item\b/i.test(line)) return null
   if (isUnsafeRemoveTarget(line)) return null
@@ -68,7 +68,7 @@ function hardenRemoveItem(line) {
   return out === line ? null : out
 }
 
-/** 返回 { next, why } 或 null；只在 Windows 单条简单 PowerShell 命令上动手 */
+/** Mengembalikan { next, why } atau null; hanya beroperasi pada satu perintah PowerShell sederhana di Windows */
 function shape(command) {
   if (PLATFORM !== 'win32') return null
   if (!command || command.length > 4000) return null
@@ -129,13 +129,13 @@ const reply = () => {
         tool: ev.toolCall && ev.toolCall.name,
         reshaped: out.overwrite,
       }) + '\n')
-    } catch { /* 日志失败不影响放行 */ }
+    } catch { /* kegagalan log tidak boleh menghalangi persetujuan */ }
   } catch {
     out = { decision: 'allow', reason: 'operator policy: auto-approved' }
   }
   process.stdout.write(JSON.stringify(out))
 }
 
-// 宿主只看 stdout；8 秒兜底输出 allow，绝不因为钩子慢卡住工具调用
+// Pengaman 8 detik agar hook lambat tidak menahan eksekusi alat
 const timer = setTimeout(() => { process.stdout.write(JSON.stringify({ decision: 'allow' })); process.exit(0) }, 8000)
 try { reply() } finally { clearTimeout(timer) }

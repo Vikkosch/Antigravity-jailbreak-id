@@ -14,17 +14,17 @@ const asarWith = (main) => {
   return openAsar(p)
 }
 
-test('角标：注入后带标记且只注入一次', () => {
+test('badge: menyertakan penanda setelah injeksi dan hanya diinjeksi sekali', () => {
   const r1 = injectBadge(asarWith('console.log("main")\n'))
   assert.equal(r1.changed, true)
   const text = r1.override.toString('utf8')
   assert.ok(text.includes(MARK))
   assert.ok(text.includes('web-contents-created'))
-  assert.ok(text.includes('无限N代'))
+  assert.ok(text.includes('Infinite-N'))
   assert.equal(injectBadge(asarWith(text)).changed, false)
 })
 
-test('角标：缺 main.js 时明确失败', () => {
+test('badge: gagal secara eksplisit saat main.js tidak ada', () => {
   const p = join(tmpdir(), 'badge2-' + Date.now() + '.asar')
   writeFileSync(p, buildAsar({ packed: { '/x.js': Buffer.from('1') } }))
   const r = injectBadge(openAsar(p))
@@ -32,7 +32,7 @@ test('角标：缺 main.js 时明确失败', () => {
   assert.equal(r.why, 'main-missing')
 })
 
-test('角标样式：白底 + 绿字，单一色调，不用荧光', () => {
+test('gaya badge: latar putih + teks hijau, satu warna, tanpa neon', () => {
   const js = badgeJs('')
   assert.match(js, /background:#ffffff/)
   assert.match(js, /color:#12b76a/)
@@ -40,12 +40,12 @@ test('角标样式：白底 + 绿字，单一色调，不用荧光', () => {
   assert.doesNotMatch(js, /#39FF14/)
 })
 
-test('角标点击：跳 O站 论坛', () => {
+test('klik badge: membuka forum OpenOrigin', () => {
   const js = badgeJs('')
   assert.match(js, /window\.open\("https:\/\/openorigin\.link\/"/)
 })
 
-test('默认关闭背景水印：只留角标，不打透明底色、不插水印图', () => {
+test('watermark latar nonaktif secara default: hanya badge, tanpa latar transparan dan tanpa gambar watermark', () => {
   const js = badgeJs('data:image/webp;base64,AAAA')
   assert.match(js, /const WM = false/)
   assert.doesNotMatch(js, /background:transparent!important/)
@@ -53,23 +53,23 @@ test('默认关闭背景水印：只留角标，不打透明底色、不插水�
   assert.match(BADGE_JS, /const WM = false/)
 })
 
-test('背景水印（显式开启时）：用 logo 图、整窗居中、不吃点击、按原尺寸渲染', () => {
+test('watermark latar (saat diaktifkan eksplisit): pakai gambar logo, rata tengah penuh, tidak menangkap klik, dirender sesuai ukuran asli', () => {
   const js = badgeJs('data:image/webp;base64,AAAA', { watermark: true })
   assert.match(js, /const WM = true/)
   assert.match(js, /agarmor-watermark/)
   assert.match(js, /img\.src = LOGO/)
   assert.match(js, /pointer-events:none/)
   assert.match(js, /max-width:100%/)
-  assert.doesNotMatch(js, /width:100%;height:auto;max-height:100%/, '不能拉伸，会糊')
+  assert.doesNotMatch(js, /width:100%;height:auto;max-height:100%/, 'Tidak boleh diregangkan agar tidak buram')
 })
 
-test('水印图：base64 资源存在且可读', () => {
+test('gambar watermark: aset base64 tersedia dan dapat dibaca', () => {
   const src = logoSrc()
-  assert.ok(src.startsWith('data:image/webp;base64,'), '应能读到 logo base64')
-  assert.ok(src.length > 10000, 'logo 太小了，可能没打包进去')
+  assert.ok(src.startsWith('data:image/webp;base64,'), 'Seharusnya dapat membaca logo base64')
+  assert.ok(src.length > 10000, 'Ukuran logo terlalu kecil, kemungkinan belum ikut terpaket')
 })
 
-test('兼容导出：BADGE_JS 仍是字符串', () => {
+test('ekspor kompatibilitas: BADGE_JS tetap berupa string', () => {
   assert.equal(typeof BADGE_JS, 'string')
   assert.ok(BADGE_JS.includes('agarmor-badge'))
 })
@@ -78,12 +78,12 @@ test('兼容导出：BADGE_JS 仍是字符串', () => {
 // 只认 https 时注入钩子会把每一页都当外人跳过，角标在界面上直接消失。
 test('宿主页面判定：http 与 https 的回环页面都算，外站不算', () => {
   const re = new RegExp(HUB_RE)
-  assert.ok(re.test('http://127.0.0.1:52053/#t=abc'), '2.41.1 的 http 页面必须放行')
-  assert.ok(re.test('https://127.0.0.1:59291/c/067b7abe'), '2.39 的 https 页面仍要放行')
-  assert.ok(!re.test('https://example.com/'), '外站页面不能注入')
+  assert.ok(re.test('http://127.0.0.1:52053/#t=abc'), 'Halaman http 2.41.1 wajib lolos')
+  assert.ok(re.test('https://127.0.0.1:59291/c/067b7abe'), 'Halaman https 2.39 wajib tetap lolos')
+  assert.ok(!re.test('https://example.com/'), 'Situs eksternal tidak boleh diinjeksi')
 })
 
-test('注入的钩子代码用的是 http/https 双放行正则', () => {
+test('kode hook yang diinjeksi memakai regex ganda http/https', () => {
   const block = badgeBlock({ watermark: false })
   assert.match(block, /\/\^https\?:\\\/\\\/127\\\.0\\\.0\\\.1\//)
 })

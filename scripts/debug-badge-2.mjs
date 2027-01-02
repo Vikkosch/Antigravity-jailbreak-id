@@ -1,4 +1,4 @@
-// 二次插桩：跑真角标块，同时把 _agPut 的关键分支写日志
+// Instrumentasi putaran 2: jalankan blok badge asli sambil mencatat cabang utama _agPut ke log
 import { writeFileSync, copyFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { openAsar, readEntry } from '../src/host/asar/read.mjs'

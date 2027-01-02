@@ -15,7 +15,7 @@ function cfgWith(y = ORIG) {
   return { hostRoot: root, stateDir: join(root, 'state'), freeze: { enabled: true } }
 }
 
-test('冻结：写入本地 url 且回读校验通过', () => {
+test('pembekuan: menulis url lokal dan lolos verifikasi baca ulang', () => {
   const cfg = cfgWith()
   const r = freeze(cfg, { apply: true })
   assert.equal(r.ok, true)
@@ -25,17 +25,17 @@ test('冻结：写入本地 url 且回读校验通过', () => {
   assert.equal(status(cfg).pending, 0)
 })
 
-test('冻结：只建一次出厂快照，二次冻结不覆盖', () => {
+test('pembekuan: snapshot bawaan pabrik hanya dibuat sekali, pembekuan kedua tidak menimpa', () => {
   const cfg = cfgWith()
   freeze(cfg, { apply: true })
   const pr = join(cfg.stateDir, 'update-freeze-PRISTINE', 'app-update.yml.orig')
   const first = readFileSync(pr, 'utf8')
   assert.ok(first.includes('example.invalid'))
   freeze(cfg, { apply: true })
-  assert.equal(readFileSync(pr, 'utf8'), first, '二次冻结不得把冻结态记成出厂')
+  assert.equal(readFileSync(pr, 'utf8'), first, 'Pembekuan kedua tidak boleh menimpa snapshot asli dengan status beku')
 })
 
-test('解冻：还原出厂原文，不再是冻结态', () => {
+test('pencairan: memulihkan isi asli pabrik dan keluar dari status beku', () => {
   const cfg = cfgWith()
   freeze(cfg, { apply: true })
   const r = unfreeze(cfg, { apply: true })
@@ -45,28 +45,28 @@ test('解冻：还原出厂原文，不再是冻结态', () => {
   assert.ok(t.includes('example.invalid'))
 })
 
-test('解冻：没有快照时报 no-pristine', () => {
+test('pencairan: melaporkan no-pristine jika snapshot tidak ada', () => {
   const cfg = cfgWith()
   const r = unfreeze(cfg, { apply: true })
   assert.equal(r.ok, false)
   assert.equal(r.reason, 'no-pristine')
 })
 
-test('status：未冻结时待办 should-freeze', () => {
+test('status: melaporkan pending should-freeze saat belum dibekukan', () => {
   const cfg = cfgWith()
   const st = status(cfg)
   assert.ok(st.notes.includes('should-freeze'))
   assert.ok(st.pending > 0)
 })
 
-test('status：已冻结但缺快照要报出来', () => {
+test('status: melaporkan missing-pristine saat sudah beku tetapi snapshot hilang', () => {
   const cfg = cfgWith('provider: generic\nurl: ' + FROZEN_URL + '\n')
   const st = status(cfg)
   assert.equal(st.frozen, true)
   assert.ok(st.notes.includes('missing-pristine'))
 })
 
-test('yml 缺失：冻结报错、status 不炸', () => {
+test('yml hilang: pembekuan melaporkan galat dan status tidak crash', () => {
   const cfg = cfgWith(null)
   assert.equal(freeze(cfg, { apply: true }).reason, 'yml-missing')
   assert.equal(status(cfg).frozen, null)

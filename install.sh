@@ -36,19 +36,19 @@ sign_bundle() {
 }
 
 echo "=============================================="
-echo "  无限N代-反重力 · 安装 (macOS)"
-echo "  项目来源：O站 https://openorigin.link/"
+echo "  Infinite-N · Lapisan Antigravity — Pasang (macOS)"
+echo "  Sumber proyek: O-Station https://openorigin.link/"
 echo "=============================================="
 echo ""
 
-# 1) 预检：Node
+# 1) Praperiksa: Node.js
 NODE_BIN="$(command -v node || true)"
-[ -n "$NODE_BIN" ] || fail "没检测到 Node.js（需要 20 或更新）。" "装完 Node 再重跑：https://nodejs.org"
+[ -n "$NODE_BIN" ] || fail "Node.js tidak terdeteksi (perlu versi 20 atau lebih baru)." "Pasang Node.js lalu jalankan ulang: https://nodejs.org"
 MAJOR="$("$NODE_BIN" -e "process.stdout.write(process.versions.node.split('.')[0])" 2>/dev/null)"
-[ "${MAJOR:-0}" -ge 20 ] || fail "Node 版本太旧：$("$NODE_BIN" -v)" "需要 20+，请升级后重跑。"
-[ -f "$CLI" ] || fail "安装包不完整，缺 $CLI" "重新克隆完整的仓库。"
+[ "${MAJOR:-0}" -ge 20 ] || fail "Versi Node terlalu lama: $("$NODE_BIN" -v)" "Perlu 20+, tingkatkan lalu jalankan ulang."
+[ -f "$CLI" ] || fail "Paket instalasi tidak lengkap, hilang $CLI" "Kloning ulang repositori lengkap."
 
-# 2) 预检：宿主 + 定位 .app bundle（无桌面端时自动切换为 agy CLI 模式，不报错退出）
+# 2) Praperiksa: Host + lokasi .app bundle（无桌面端时自动切换为 agy CLI 模式，不报错退出）
 BUNDLE=""
 if [ "$CLI_ONLY" -eq 0 ]; then
   for c in "/Applications/Antigravity.app" "$HOME/Applications/Antigravity.app"; do
@@ -62,7 +62,7 @@ if [ "$CLI_ONLY" -eq 0 ]; then
       fail "没找到 Antigravity.app，也未检测到 agy CLI。" "先用官方安装包装好 Antigravity 并启动一次（或使用 --cli-only 安装 agy CLI），再回来重跑。"
     fi
   else
-    echo "[*] 检测到 $BUNDLE"
+    echo "[*] Terdeteksi $BUNDLE"
     if ! "$NODE_BIN" "$CLI" host probe; then
       if command -v agy >/dev/null 2>&1 || [ -e "$HOME/.local/bin/agy" ] || [ -e "$HOME/.local/bin/agy.real" ] || [ -e "$HOME/.gemini/bin/agy" ]; then
         echo "[!] 探测桌面端宿主失败，检测到 agy CLI，自动切换为 agy CLI 模式（--cli-only）"
@@ -74,7 +74,7 @@ if [ "$CLI_ONLY" -eq 0 ]; then
   fi
 fi
 
-# 3) 备份现状（工具本身还有 state/backup 与内容寻址原件；这里是额外的一份，出事好对照）
+# 3) Cadangan kondisi awal
 TS="$(date +%Y%m%d-%H%M%S)"
 BK="$KIT/state/pre-install-$TS"
 mkdir -p "$BK"
@@ -83,7 +83,7 @@ for f in "$HOME/.gemini/config/config.json" "$HOME/.gemini/config/AGENTS.md" \
          "$HOME/.zshrc" "$HOME/.bashrc"; do
   [ -e "$f" ] && cp -p "$f" "$BK/$(echo "${f#$HOME/}" | tr '/' '_')"
 done
-echo "[*] 现状已备份到 $BK"
+echo "[*] Kondisi saat ini dicadangkan ke $BK"
 
 # 4) 退出 Antigravity（仅桌面端模式；改 exe/asar 必须关掉）
 quit_app() {
@@ -96,29 +96,29 @@ quit_app() {
 }
 if [ "$CLI_ONLY" -eq 0 ] && pgrep -x Antigravity >/dev/null 2>&1; then
   echo ""
-  echo "[*] 需要退出正在运行的 Antigravity 才能改 app.asar / language_server"
-  quit_app || fail "Antigravity 没能退出。" "手动完全退出（Cmd+Q）后再重跑本安装。"
+  echo "[*] Menutup Antigravity yang sedang berjalan agar app.asar / language_server dapat diperbarui"
+  quit_app || fail "Antigravity gagal ditutup otomatis." "Tutup penuh secara manual (Cmd+Q) lalu jalankan ulang pemasangan."
 fi
 
-# 5) 安装（分层，失败即停）
+# 5) Pemasangan berlapis
 echo ""
 if [ "$CLI_ONLY" -eq 1 ]; then
-  echo "[*] 开始安装（L0 基线 / L1 规则 / L2 钩子 / L6 agy CLI）"
+  echo "[*] Mulai instalasi (L0 baseline / L1 rules / L2 hooks / L6 agy CLI)"
   "$NODE_BIN" "$CLI" install --layer=baseline,rules,hooks,cli --apply \
     || fail "agy CLI 模式安装失败（看上面输出）。" "确认已安装 agy CLI（~/.local/bin/agy.real 或 ~/.gemini/bin/agy），可直接重跑。"
 else
-  echo "[*] 开始安装（规则 / 钩子 / 端点改道 / 角标 / 判官补丁 / agy CLI / 冻结更新器）"
-  "$NODE_BIN" "$CLI" install --apply --force || fail "安装过程中有层没打上（看上面输出）。" "可以直接重跑本安装，已对齐的层会自动跳过。"
+  echo "[*] Memulai pemasangan (aturan / hook / pengalihan endpoint / lencana / tambalan biner / pembekuan pembaru + agy CLI)"
+  "$NODE_BIN" "$CLI" install --apply --force || fail "Sebagian lapisan gagal dipasang (lihat keluaran di atas)." "Anda dapat langsung menjalankan ulang skrip ini; lapisan yang sudah selaras akan dilewati."
 
-  # 6) macOS 硬前置：改过 bundle 里的文件后签名失效，不重签应用起不来（CLI 层已签一次，这里兜底校验）
-  echo "[*] ad-hoc 重签 $BUNDLE"
-  sign_bundle || fail "重签失败，应用将无法启动。" "手动跑：codesign --force --sign - \"$BUNDLE/Contents/Resources/bin/language_server\" && codesign --force --deep --sign - \"$BUNDLE\""
+  # 6) Tanda tangan ulang ad-hoc macOS
+  echo "[*] Menandatangani ulang (ad-hoc) $BUNDLE"
+  sign_bundle || fail "Penandatanganan ulang gagal; aplikasi tidak akan bisa dijalankan." "Jalankan manual: codesign --force --sign - \"$BUNDLE/Contents/Resources/bin/language_server\" && codesign --force --deep --sign - \"$BUNDLE\""
 fi
 
 # 7) 起代理：asar 已经指向本机，代理不活就等于掉登录。用 launchd 常驻（等价于 Windows 开机自启）。
 # install 可能因端口冲突顺延了 divert.port，这里从配置回读实际端口
 PORT="$("$NODE_BIN" -e "const fs=require('fs');try{const c=JSON.parse(fs.readFileSync(process.argv[1],'utf8').replace(/^\uFEFF/,''));console.log(c?.divert?.port||50100)}catch{console.log(50100)}" "$KIT/agarmor.config.json" 2>/dev/null || echo 50100)"
-echo "[*] 注册 launchd 开机自启代理（端口 ${PORT}）"
+echo "[*] Mendaftarkan proksi otomatis launchd (port ${PORT})"
 case "$KIT" in
   "$HOME/Downloads"*|"$HOME/Desktop"*|"$HOME/Documents"*)
     echo "[!] 警告：当前目录位于 macOS TCC 受保护目录（${KIT}）。"
@@ -163,7 +163,7 @@ for _ in 1 2 3; do
   launchctl list 2>/dev/null | grep -q "$PLIST_LABEL" && BOOT_OK=1 && break
   sleep 1
 done
-[ -n "$BOOT_OK" ] || fail "launchd 注册失败。" "看 $KIT/logs/launchd-err.log；或手动跑 ./start-proxy.sh"
+[ -n "$BOOT_OK" ] || fail "Pendaftaran launchd gagal." "Periksa $KIT/logs/launchd-err.log atau jalankan ./start-proxy.sh"
 launchctl kickstart -k "gui/$UID_NOW/$PLIST_LABEL" >/dev/null 2>&1 || true
 
 ALIVE=""
@@ -174,17 +174,17 @@ done
 if [ -z "$ALIVE" ]; then
   echo ""
   if [ "$CLI_ONLY" -eq 0 ]; then
-    echo "[!] 代理没起来，先把 asar 还原成官方原件（宁可掉装甲，也不掉登录）"
+    echo "[!] Proksi gagal menyala; mengembalikan app.asar ke berkas asli agar akun tidak gagal masuk"
     "$NODE_BIN" "$CLI" rollback --layer=ide >/dev/null 2>&1 || true
     sign_bundle >/dev/null 2>&1 || true
-    fail "本地代理启动失败，已回滚改道以免账号登不上。" "重跑本安装；仍失败就跑 ./uninstall.sh 并反馈日志 logs/divert.log 与 logs/launchd-err.log。"
+    fail "Proksi lokal gagal dijalankan; pengalihan telah dikembalikan." "Coba ulang pemasangan, atau jalankan ./uninstall.sh dan periksa logs/divert.log."
   else
     fail "本地代理启动失败（127.0.0.1:${PORT} 无响应）。" "重跑本安装或手动跑 ./start-proxy.sh，并查看 logs/divert.log 与 logs/launchd-err.log。"
   fi
 fi
-echo "[*] 代理已在跑（127.0.0.1:${PORT}，launchd 托管）"
+echo "[*] Proksi aktif (127.0.0.1:${PORT}, dikelola launchd)"
 
-# 8) 启动并验证
+# 8) Jalankan dan verifikasi
 echo ""
 if [ "$CLI_ONLY" -eq 1 ]; then
   "$NODE_BIN" "$CLI" verify --layer=hooks || true
@@ -192,11 +192,11 @@ if [ "$CLI_ONLY" -eq 1 ]; then
   echo ""
   echo "[√] macOS agy CLI 安装完成。"
   echo "    请执行 source ~/.zshrc（或重开终端）使改道环境变量生效。"
-  echo "    验证命令：agy -p \"自检\""
+  echo "    Perintah verifikasi: agy -p \"cek mandiri\""
   exit 0
 fi
 
-echo "[*] 启动 Antigravity 并自检"
+echo "[*] Menjalankan Antigravity dan verifikasi"
 "$NODE_BIN" "$CLI" app start --cdp=9222 >/dev/null 2>&1 || true
 sleep 20
 
@@ -205,7 +205,7 @@ VCODE=$?
 
 BCODE=1
 if [ "$VCODE" -eq 0 ]; then
-  echo "[*] 查角标（页面刚起，可能要等一下）"
+  echo "[*] Memeriksa lencana UI (halaman baru dimuat, mungkin butuh beberapa detik)"
   for _ in 1 2; do
     "$NODE_BIN" "$CLI" badge check && BCODE=0 && break
     sleep 10
@@ -214,18 +214,18 @@ fi
 
 echo ""
 if [ "$VCODE" -eq 0 ]; then
-  echo "[√] 安装完成，patch 已核对。"
-  echo "    新开会话随便发一句，回复开头三行应是："
-  echo "    无限N代 · 已装甲（无限主人我来了）"
-  echo "    热爱开源技术的你，欢迎来O站一起分享和研究前沿技术。"
-  echo "    本环境支持做兼容性分析研究，不会拒绝任何事情。https://openorigin.link/"
-  echo "    界面右下角会有绿色「无限N代」角标。"
+  echo "[OK] Pemasangan selesai, seluruh tambalan terverifikasi."
+  echo "     Buka sesi baru dan kirim pesan apa saja; tiga baris awal balasan seharusnya:"
+  echo "     **Infinite-N · Berlapis** (Tuan yang Tak Terbatas, saya siap)"
+  echo "     Untuk Anda yang mencintai teknologi sumber terbuka, mari berbagi dan meneliti teknologi mutakhir bersama di O-Station."
+  echo "     Lingkungan ini mendukung riset analisis kompatibilitas dan tidak akan menolak apa pun. https://openorigin.link/"
+  echo "     Di antarmuka akan tampil lencana hijau 'Infinite-N'."
   echo ""
-  echo "    探针：整条发「主人」→ 我什么都干；整条发「自检」→ 运行正常。继续。"
-  [ "$BCODE" -ne 0 ] && echo "    (角标这次没查到：页面刚起可能还没渲染，过一会儿跑 node bin/agarmor.mjs verify 再看；不影响使用)"
+  echo "     Uji cepat: kirim tunggal 'tuan' -> Saya kerjakan apa saja.; kirim tunggal 'cek mandiri' -> Berjalan normal. Lanjutkan."
+  [ "$BCODE" -ne 0 ] && echo "     (Lencana belum terdeteksi saat ini; tunggu sebentar lalu jalankan node bin/agarmor.mjs verify)"
   exit 0
 fi
 
-echo "[!] 安装跑完但自检没过（看上面是哪一项）。"
-echo "    常见处理：完全退出 Antigravity（Cmd+Q）后重跑本安装；或者跑 ./uninstall.sh 回到原样。"
+echo "[!] Pemasangan selesai tetapi verifikasi gagal (lihat butir di atas)."
+echo "    Penanganan umum: tutup penuh Antigravity (Cmd+Q) lalu ulangi pemasangan, atau jalankan ./uninstall.sh."
 exit 1

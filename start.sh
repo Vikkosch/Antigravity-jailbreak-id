@@ -34,7 +34,7 @@ while true; do
 
   echo "========================================================"
   echo "  无限N代 · 反重力一键控制面板 ($OS)"
-  echo "  项目来源：O站 https://openorigin.link/"
+  echo "  Sumber proyek: O-Station https://openorigin.link/"
   echo "========================================================"
   echo "  本地代理 : $ALIVE"
   echo "  当前帧   : ${FRAME}（推荐 auto）"

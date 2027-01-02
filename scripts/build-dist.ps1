@@ -7,15 +7,15 @@
 #   2) 构建后做文件级对账（应当打包 N 个 vs 实际 N 个），不相等直接失败；
 #   3) 跑一次从解压副本出发的模块解析冒烟（bin/agarmor.mjs host probe）。
 #
-# 用法：powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-dist.ps1 [-Version 3.0.0]
+# Pemakaian: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-dist.ps1 [-Version 3.1.1]
 
 param(
   [string]$Version = ''
 )
 
 $ErrorActionPreference = 'Stop'
-$KitRoot = Split-Path -Parent $PSScriptRoot     # 仓库根
-$OutDir  = Split-Path -Parent $KitRoot          # 产物落在仓库外一层，避免被判成"仓库内文件"
+$KitRoot = Split-Path -Parent $PSScriptRoot
+$OutDir  = Split-Path -Parent $KitRoot
 if (-not $Version) {
   $pkg = Get-Content (Join-Path $KitRoot 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
   $Version = $pkg.version
@@ -38,11 +38,11 @@ $ExcludeDirs = @(
 
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
 
-Say "构建 $Name v$Version" 'Green'
-Say "仓库: $KitRoot"
-Say "临时: $Stage"
+Say "Membangun $Name v$Version" 'Green'
+Say "Repositori: $KitRoot"
+Say "Sementara : $Stage"
 
-# ── 1) 复制 ─────────────────────────────────────────────
+# ── 1) Salin berkas ke staging ─────────────────────────────────────────
 New-Item -ItemType Directory -Path (Join-Path $Stage $Name) -Force | Out-Null
 $robo = @($KitRoot, (Join-Path $Stage $Name), '/MIR', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/XF', '*.log', '*.bak')
 if ($ExcludeDirs.Count) { $robo += @('/XD') + $ExcludeDirs }
@@ -63,11 +63,11 @@ $pkgList = Get-ChildItem $PkgFull -Recurse -File -Force |
   ForEach-Object { $_.FullName.Substring($PkgFull.Length).TrimStart('\') }
 $missing = @($relList | Where-Object { $pkgList -notcontains $_ })
 
-Say ("对账：应当 {0} 个 / 实际 {1} 个" -f $relList.Count, $pkgList.Count)
+Say ("Rekonsiliasi: seharusnya {0} berkas / aktual {1} berkas" -f $relList.Count, $pkgList.Count)
 if ($missing.Count -gt 0) {
-  Say ("[×] 少打包 {0} 个文件，最常见原因就是 /XD 按名字误伤：" -f $missing.Count) 'Red'
+  Say ("[X] Kurang {0} berkas dalam paket:" -f $missing.Count) 'Red'
   $missing | Select-Object -First 15 | ForEach-Object { Say ("    " + $_) 'Red' }
-  throw '打包不完整，拒绝出包'
+  throw 'Paket tidak lengkap, pembuatan arsip dibatalkan'
 }
 
 # 源码目录必须在（这是本次事故的直接检点）
@@ -83,9 +83,9 @@ $mustHave = @('src\state', 'src\cli', 'src\layers', 'src\host', 'src\probe', 'sr
               'install.cmd', 'install-zero-patch.cmd', 'uninstall.cmd', 'verify.cmd', 'start-proxy.cmd',
               'README.md', 'README_CN.md', 'README_EN.md', 'docs\USAGE_EN.md', 'agarmor.config.json')
 foreach ($p in $mustHave) {
-  if (-not (Test-Path (Join-Path $Stage "$Name\$p"))) { throw "关键路径缺失：$p" }
+  if (-not (Test-Path (Join-Path $Stage "$Name\$p"))) { throw "Jalur wajib tidak ditemukan: $p" }
 }
-Say '关键路径：全部在位' 'Green'
+Say 'Jalur wajib: lengkap semua' 'Green'
 
 # ── 2.5) .ps1 必须带 UTF-8 BOM ───────────────────────────
 # Windows PowerShell 5.1 读无 BOM 的 UTF-8 会按 ANSI/GBK 解，中文变乱码并直接语法报错。
@@ -107,11 +107,11 @@ foreach ($f in $ps1) {
     $fixedBom++
   }
 }
-Say ("`.ps1 BOM 检查：{0} 个，补 BOM {1} 个" -f $ps1.Count, $fixedBom) 'Green'
+Say ("Pemeriksaan BOM .ps1: {0} berkas, diperbaiki {1} berkas" -f $ps1.Count, $fixedBom) 'Green'
 foreach ($f in $ps1) {
   $b = [System.IO.File]::ReadAllBytes($f.FullName)
   if (-not ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)) {
-    throw ("`.ps1 仍然没有 BOM（双击安装会报语法错）：" + $f.Name)
+    throw ("Berkas .ps1 tetap tidak memiliki BOM: " + $f.Name)
   }
 }
 
@@ -139,21 +139,21 @@ if ($node) {
   $selfCode = $LASTEXITCODE
   $ErrorActionPreference = $prev
   if ($smoke -match 'ERR_MODULE_NOT_FOUND|Cannot find module|Cannot find package' -or $selfOut -match 'ERR_MODULE_NOT_FOUND|Cannot find module|Cannot find package') {
-    Say '[×] 冒烟失败：有模块解析不到（多半又是打包少目录）' 'Red'
+    Say '[X] Uji asap gagal: ada modul yang tidak terpecahkan' 'Red'
     Say ($smoke.Trim() + "`n" + $selfOut.Trim()) 'Red'
-    throw '拒绝出包'
+    throw 'Pembuatan paket ditolak'
   }
   if ($smokeCode -ne 0 -or $selfCode -ne 0) {
     Say ('[×] 冒烟失败：probe bank=' + $smokeCode + ' selftest=' + $selfCode) 'Red'
     Say ($smoke.Trim() + "`n" + $selfOut.Trim()) 'Red'
-    throw '拒绝出包'
+    throw 'Pembuatan paket ditolak'
   }
   Say '冒烟：全部模块可解析（probe bank + selftest 通过）' 'Green'
 } else {
-  Say '[!] 没装 node，跳过冒烟（不影响出包）' 'Yellow'
+  Say '[!] Node.js tidak terdeteksi, uji asap dilewati' 'Yellow'
 }
 
-# ── 4) 打 zip（保留 .sh 的 Unix +x 权限位，macOS 解压即用） ──
+# ── 4) Kemas ZIP (mempertahankan bit eksekusi +x untuk .sh di macOS) ───
 if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
 $py = Get-Command python -ErrorAction SilentlyContinue
 if ($py) {
@@ -180,10 +180,10 @@ with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as zf
                 zf.writestr(zi, f.read(), compress_type=zipfile.ZIP_DEFLATED)
 '@
   $pyCode | & python - $Stage $Name $ZipPath
-  if ($LASTEXITCODE -ne 0) { throw "python zipfile 打包失败 (exit $LASTEXITCODE)" }
+  if ($LASTEXITCODE -ne 0) { throw "Pengemasan zipfile Python gagal (exit $LASTEXITCODE)" }
 } else {
   Compress-Archive -Path (Join-Path $Stage $Name) -DestinationPath $ZipPath -CompressionLevel Optimal
 }
 $mb = [math]::Round((Get-Item $ZipPath).Length / 1MB, 2)
-Say ("[√] 出包：{0}（{1} MB，{2} 个文件）" -f $ZipPath, $mb, $pkgList.Count) 'Green'
+Say ("[OK] Paket selesai: {0} ({1} MB, {2} berkas)" -f $ZipPath, $mb, $pkgList.Count) 'Green'
 Remove-Item $Stage -Recurse -Force -ErrorAction SilentlyContinue

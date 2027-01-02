@@ -90,7 +90,7 @@ function stragglers() {
         const cmd = execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8', timeout: 10000 })
         if (cmd.includes('agarmor') && cmd.includes(ROOT)) out.push(pid)
       }
-    } catch { /* 没有 lsof 就只靠 pid 文件 */ }
+    } catch { /* fallback ke berkas pid bila lsof tidak tersedia */ }
     return out
   }
   if (IS_LINUX_LIKE) {
@@ -113,12 +113,12 @@ function stragglers() {
     const normRoot = ROOT.toLowerCase().replace(/\\/g, '/')
     for (const row of nodeCmdlines()) {
       if (row.pid === process.pid) continue
-      // 仅认常驻形态（divert run / divert watchdog），且按本目录 ROOT 隔离，避免误杀其他 kit 或短命 status/stop 命令
+      // Hanya proses mode pengalihan residen (divert run / divert watchdog) dan terisolasi per ROOT agar tidak membunuh status/stop directory lain
       if (!/agarmor\.mjs["']?\s+divert\s+(?:run|watchdog)\b/i.test(row.cmd)) continue
       const normCmd = row.cmd.toLowerCase().replace(/\\/g, '/')
       if (normCmd.includes(normRoot)) out.push(row.pid)
     }
-  } catch { /* 没有 netstat 就只靠 pid 文件 */ }
+  } catch { /* fallback ke berkas pid bila netstat tidak tersedia */ }
   return [...new Set(out)]
 }
 
@@ -151,7 +151,7 @@ export function isOurDivertPid(cfg, pid) {
   } catch { return false }
 }
 
-/** 停代理（供 stop / uninstall 共用）：pid 文件里的那份 + 本目录遗留的孤儿 + 看门狗 */
+/** Hentikan proksi lokal (dipakai bersama oleh stop & uninstall): berkas PID + proses yatim piatu + watchdog */
 export async function stopDivert(cfg, { includeStragglers = true } = {}) {
   const pid = readPid(cfg)
   const wd = readWdPid(cfg)
@@ -174,7 +174,7 @@ export async function run(cfg, { flags, opts, rest }) {
   const sub = rest[0] || 'status'
 
   if (sub === 'run') {
-    // 常驻代理防闪退兜底：单次网络异常/流关闭绝不把整个本地代理进程带崩；错误同时落 divert.log
+    // Pengaman anti-crash proksi residen: satu kegagalan jaringan/penutupan stream tidak boleh menjatuhkan seluruh proses proksi lokal；错误同时落 divert.log
     const writeRunErr = (label, e) => {
       const msg = `${localStamp()} ${label} ${e?.stack || e}`
       try { mkdirSync(cfg.logDir, { recursive: true }); appendFileSync(join(cfg.logDir, 'divert.log'), msg + '\n') } catch {}
@@ -183,7 +183,7 @@ export async function run(cfg, { flags, opts, rest }) {
     process.on('uncaughtException', (e) => writeRunErr('UNCAUGHT', e))
     process.on('unhandledRejection', (e) => writeRunErr('UNHANDLED-REJECTION', e))
     startDivert(cfg, { mode: opts.mode || cfg.divert.mode, port: Number(opts.port || cfg.divert.port) })
-    return new Promise(() => {}) // 常驻
+    return new Promise(() => {}) // tetap berjalan
   }
 
   if (sub === 'start') {
@@ -220,7 +220,7 @@ export async function run(cfg, { flags, opts, rest }) {
         try {
           if (IS_MAC) return execFileSync('ps', ['-o', 'command=', '-p', String(target)], { encoding: 'utf8', timeout: 10000 })
           if (IS_LINUX_LIKE) return execFileSync('ps', ['-o', 'args=', '-p', String(target)], { encoding: 'utf8', timeout: 10000 })
-          // wmic 在新版 Win11 已被移除，统一走 nodeCmdlines（内含 PowerShell 回退）
+          // wmic dihapus di Win11 baru, pakai nodeCmdlines (PowerShell CIM UTF-8)
           return (nodeCmdlines().find((r) => r.pid === target) || {}).cmd || ''
         } catch { return '' }
       })()
@@ -228,7 +228,7 @@ export async function run(cfg, { flags, opts, rest }) {
         && owner.includes('agarmor') && owner.includes('divert')
       if (http.ok && mine) {
         if (flags.watchdog) ensureWatchdog(cfg)
-        log.ok('divert 已在运行 :' + port + '（无需重复启动）')
+        log.ok('divert sudah berjalan di :' + port + ' (tidak perlu dijalankan ulang)')
         return EXIT.OK
       }
       if (http.ok && !mine) {
@@ -273,7 +273,7 @@ export async function run(cfg, { flags, opts, rest }) {
         }
       }
       if (!http.ok) {
-        log.warn('端口 ' + port + ' 被占用，但不是我们的代理（探活失败）')
+        log.warn('Port ' + port + ' sedang dipakai proses lain (bukan proksi agarmor)')
         return EXIT.SKIP
       }
     }
@@ -288,14 +288,14 @@ export async function run(cfg, { flags, opts, rest }) {
       if ((await probeAlive(port, { timeoutMs: 1200 })).ok) { ok = true; break }
     }
     if (ok && flags.watchdog) ensureWatchdog(cfg)
-    log[ok ? 'ok' : 'error']('divert ' + (ok ? '已启动 :' + port : '启动后探活失败'))
+    log[ok ? 'ok' : 'error']('divert ' + (ok ? 'berhasil dijalankan :' + port : 'gagal merespons setelah dijalankan'))
     return ok ? EXIT.OK : EXIT.ACTION
   }
 
   if (sub === 'watchdog') {
     const old = readWdPid(cfg)
     if (old && old !== process.pid && alive(old)) {
-      log.info('watchdog 已在运行 pid=' + old)
+      log.info('watchdog sudah berjalan pid=' + old)
       return EXIT.OK
     }
     atomicWrite(wdPidFile(cfg), JSON.stringify({ pid: process.pid, at: Date.now() }))
@@ -352,7 +352,7 @@ export async function run(cfg, { flags, opts, rest }) {
         // Android/Termux 无桌面 asar，主要靠 CLI CLOUD_CODE_URL 走本地代理，不应因缺 asar 跳过保活
         if (!IS_ANDROID && !envRoute && !isAsarLocal()) return // 按 mtime 缓存判定 asar 状态，避免每 15s 重读整份几十 MB asar
         const port = Number(cfg.divert?.port || 50100)
-        // 纯 HTTP 探活：零子进程、零 netstat、彻底杜绝 Windows Terminal 每 15 秒闪窗
+        // Probe HTTP murni: nol subproses, nol netstat, mencegah kilatan jendela Windows Terminal setiap 15 detik
         const up = (await probeAlive(port)).ok
         if (up) return
         wdLog(`WATCHDOG proxy down on :${port}, restarting...`)
@@ -374,7 +374,7 @@ export async function run(cfg, { flags, opts, rest }) {
 
   if (sub === 'stop') {
     await stopDivert(cfg)
-    log.ok('divert 已停')
+    log.ok('divert dihentikan')
     return EXIT.OK
   }
 

@@ -1,4 +1,4 @@
-// 五次插桩：把真块的分支逐行打日志，定位到底在哪一步退出
+// Instrumentasi putaran 5: catat tiap cabang blok asli baris demi baris untuk melacak di langkah mana proses keluar
 import { writeFileSync, copyFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { openAsar, readEntry } from '../src/host/asar/read.mjs'

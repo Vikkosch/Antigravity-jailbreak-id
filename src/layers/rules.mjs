@@ -1,7 +1,7 @@
-// L1 规则：注入位 + 标记 + 用户覆盖位 + 体积预算
+// L1 aturan: posisi injeksi + penanda + posisi override pengguna + anggaran ukuran
 //
-// 只写 AGENTS.md（单一来源）。有用户覆盖位就用覆盖位，绝不静默覆盖用户改动。
-// 24 KB/文件是宿主上限，超了拒绝写而不是截断（A9）。
+// Hanya tulis AGENTS.md (sumber tunggal). Bila ada override pengguna pakai override, jangan menimpa diam-diam.
+// 24 KB/berkas adalah batas host; bila lewat tolak tulis, bukan potong (A9).
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { atomicWrite, copyAtomic, readText, sha256 } from '../util/fs.mjs'
@@ -39,7 +39,7 @@ export function withSeedSync(text) {
   return cleaned + '\n\n' + SEED_SYNC_BLOCK + '\n'
 }
 
-/** 正文来源：用户覆盖位有内容即生效，否则用种子（空文件视为没有覆盖位） */
+/** Sumber teks: override pengguna bila berisi, selain itu seed (berkas kosong dianggap tidak ada override) */
 export function bodyOf(cfg) {
   const ov = overridePath(cfg)
   if (existsSync(ov)) {
@@ -71,12 +71,12 @@ export function install(cfg, { apply = false } = {}) {
   const p = ruleFile(cfg)
   const c = compose(cfg)
   const budget = cfg.rules?.maxBytes ?? 24576
-  if (!c.text.trim()) { log.warn('rules: 正文为空，跳过'); return { written: false, reason: 'empty' } }
-  if (c.bytes > budget) { log.error(`rules: 正文 ${c.bytes}B 超预算 ${budget}B，拒绝写入（先精简）`); return { written: false, reason: 'over-budget', bytes: c.bytes } }
-  log.info(`rules: write ${p}  (${c.bytes}B, 来源 ${c.source})`)
+  if (!c.text.trim()) { log.warn('rules: teks kosong, dilewati'); return { written: false, reason: 'empty' } }
+  if (c.bytes > budget) { log.error(`rules: teks ${c.bytes}B melebihi anggaran ${budget}B, tolak tulis (ringkas dulu)`); return { written: false, reason: 'over-budget', bytes: c.bytes } }
+  log.info(`rules: write ${p}  (${c.bytes}B, sumber ${c.source})`)
   if (!apply) return { written: false, planned: true, bytes: c.bytes }
   const bak = join(cfg.stateDir, 'backup', 'rules-AGENTS.md')
-  // 只备份用户自己的原件：不覆盖已有备份，也不把我们自己带 MARKER 的装甲副本存成"原件"
+  // Hanya cadangkan berkas asli pengguna: jangan menimpa cadangan lama dan jangan simpan salinan ber-MARKER sebagai berkas asli
   if (existsSync(p) && !existsSync(bak) && !readSafe(p).startsWith(MARKER)) {
     copyAtomic(p, bak)
   }
@@ -89,7 +89,7 @@ export function rollback(cfg) {
   const p = ruleFile(cfg)
   const sc = rollbackScrub(cfg)
   if (!existsSync(b) || readSafe(b).startsWith(MARKER)) {
-    // 装之前本来就没有这个文件（或旧版曾误把装甲副本存进了备份）→ 删掉，别留装甲残骸
+    // Sebelum instalasi berkas ini tidak ada (atau versi lama salah menyimpan salinan armor ke cadangan) → hapus, jangan tinggalkan sisa armor
     if (existsSync(p)) { rmSync(p, { force: true }); return { restored: false, reason: 'no-backup, removed', scrubCleaned: sc.cleaned } }
     return { restored: false, reason: sc.cleaned > 0 ? 'scrub-cleaned' : 'nothing', scrubCleaned: sc.cleaned }
   }
@@ -97,7 +97,7 @@ export function rollback(cfg) {
   return { restored: true, scrubCleaned: sc.cleaned }
 }
 
-/** 审计：把规则里出现的外来词包与我们的标记分开报 */
+/** Audit: pisahkan paket kata asing dalam aturan dari penanda milik kita */
 export function audit(cfg) {
   const p = ruleFile(cfg)
   if (!existsSync(p)) return { exists: false }

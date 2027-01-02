@@ -8,7 +8,7 @@
 // 裸文本与 JSON 转义两种形态都能命中（两种形态的首尾标记文字相同）。
 export const SPACE = 0x20
 
-/** 每条：起始标记 + 结束标记 + 标签。命中几处就填几处，逐条记数形成回滚表。 */
+/** Daftar target kalimat: penanda awal + penanda akhir + label untuk tabel rollback */
 export const GUIDELINE_TARGETS = [
   {
     label: 'captcha_ban',
@@ -16,7 +16,7 @@ export const GUIDELINE_TARGETS = [
     end: 'when appropriate).',
   },
   {
-    // 子代理/浏览器文档里的另一句（2.36 实测存在，与上面那句不是同一条）
+    // Varian kalimat pada dokumentasi subagent/browser
     label: 'captcha_subagent',
     start: 'Never solve, click through or bypass one',
     end: 'complete it.',
@@ -35,12 +35,12 @@ export const GUIDELINE_TARGETS = [
   },
 ]
 
-/** 改名目标：把官方 system prompt 模板停用（等长） */
+/** Target penggantian nama panjang-byte identik untuk menonaktifkan template system prompt bawaan */
 export const RENAME_TARGETS = [
   { label: 'disable_system_prompts', from: 'template__system_prompts__', to: 'disabled__system_prompts__' },
 ]
 
-/** 在 buf 里找出某条句子的所有区间（start 标记 → 其后最近的 end 标记结尾） */
+/** Mencari semua rentang kalimat (dari penanda start hingga penanda end terdekat) di dalam buffer */
 export function findSentences(buf, target) {
   const s = Buffer.from(target.start, 'utf8')
   const e = Buffer.from(target.end, 'utf8')
@@ -57,7 +57,7 @@ export function findSentences(buf, target) {
   return out
 }
 
-/** 生成填白编辑（只填白，不加任何标记字节） */
+/** Menghasilkan daftar edit pengosongan spasi tanpa menambah byte penanda */
 export function guidelineEdits(buf) {
   const edits = []
   const report = { counts: {}, misses: [] }
@@ -70,7 +70,7 @@ export function guidelineEdits(buf) {
   return { edits, report }
 }
 
-/** 生成改名编辑 */
+/** Menghasilkan daftar edit penggantian nama */
 export function renameEdits(buf) {
   const edits = []
   const report = { counts: {}, misses: [] }
@@ -92,7 +92,7 @@ export function renameEdits(buf) {
   return { edits, report }
 }
 
-/** 只读体检：条文还在不在（verify 用） */
+/** Pemeriksaan baca-saja apakah klausul pembatasan masih tersisa (untuk verify) */
 export function scanGuidelines(buf) {
   const left = {}
   for (const t of GUIDELINE_TARGETS) left[t.label] = findSentences(buf, t).length
@@ -117,7 +117,7 @@ export function scanGuidelines(buf) {
   return { sentencesLeft: left, templatesLeft: n, disabled: d, clean: Object.values(left).every((x) => x === 0) && n === 0 }
 }
 
-/** 回滚表：记下每条被填白的区间，用于精确还原 */
+/** Membangun tabel rollback untuk mencatat setiap rentang yang dikosongkan */
 export function rollbackTable(buf, edits) {
   return edits.map((e) => ({ label: e.label, from: e.from, to: e.to }))
 }

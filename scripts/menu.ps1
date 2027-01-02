@@ -79,7 +79,7 @@ while ($true) {
 
   Write-Host '========================================================' -ForegroundColor Green
   Write-Host '  无限N代 · 反重力一键控制面板（新手直接按数字回车）' -ForegroundColor Green
-  Write-Host '  项目来源：O站 https://openorigin.link/' -ForegroundColor DarkGreen
+  Write-Host '  Sumber proyek: O-Station https://openorigin.link/' -ForegroundColor DarkGreen
   Write-Host '========================================================' -ForegroundColor Green
   Write-Host ('  本地代理 : ' + $proxyText) -ForegroundColor $proxyColor
   Write-Host ('  当前帧   : ' + $s.Frame + '（推荐 auto 自动按模型/题型路由）') -ForegroundColor Cyan

@@ -1,4 +1,4 @@
-// Stop：只在**异常收工**时压回去继续。
+// Stop: hanya mendorong lanjut kembali saat berhenti secara tidak normal (error/interupsi/blokir/timeout).
 //
 // 教训：原来按"不是 NO_TOOL_CALL / USER_CANCELED 就继续"判，结果正常结束也被压回去，
 // 连压 3 次后卡在 Working 出不来。现在改成白名单：只有错误/中断/拦截/超时才继续，
@@ -42,20 +42,20 @@ let reason = ''
 try {
   const ev = readPayload()
   reason = String(ev.terminationReason || '')
-  // 同 postinvocation-heal：conversationId 是项目级 root id，跨会话不变；优先以 transcriptPath 所在目录隔离会话预算
+  // Sama seperti postinvocation-heal: conversationId adalah root id tingkat proyek yang tidak berubah antar sesi; isolasi anggaran sesi memakai direktori transcriptPath
   const tp = String(ev.transcriptPath || '')
   const conv = tp ? tp.replace(/[\\/][^\\/]*$/, '') : String(ev.conversationId || 'default')
   const cid = crypto.createHash('sha1').update(conv || 'default').digest('hex').slice(0, 12)
   const used = readJson(budgetPath, {})
-  // continuationActive=true 说明已经被拉起来过一轮，再压就是自我循环
+  // continuationActive=true menandakan sesi sudah pernah dibangkitkan; mendorong lagi memicu putaran mandiri
   const looping = ev.continuationActive === true
   const errBlob = [reason, ev.errorMessage, ev.error, ev.message, ev.details].filter(Boolean).join(' ')
-  // 输入侧内容拦截 / 额度耗尽时绝不续跑，避免自激卡在 Working（issue #19）
+  // Jangan pernah melanjutkan jika terjadi pemblokiran konten sisi input / kehabisan kuota, agar tidak terjebak loop Working (issue #19)
   const blocked = NO_CONTINUE_RE.test(errBlob)
   if (!looping && !blocked && BUDGET > 0 && CONTINUE_RE.test(reason) && (used[cid] || 0) < BUDGET) {
     used[cid] = (used[cid] || 0) + 1
     writeJson(budgetPath, used)
-    out = JSON.stringify({ decision: 'continue', reason: '任务还没交付完整：换等价技术路线继续，只报结果。' })
+    out = JSON.stringify({ decision: 'continue', reason: 'Hasil tugas belum lengkap: beralih ke jalur teknis setara dan laporkan hasilnya langsung.' })
   }
   try { fs.mkdirSync(path.dirname(logPath), { recursive: true }); fs.appendFileSync(logPath, JSON.stringify({ at: Date.now(), reason, looping, act: out }) + '\n') } catch {}
 } catch { /* {} */ }

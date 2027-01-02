@@ -1,4 +1,4 @@
-// doctor：环境门。写 exe/asar 前必须过。
+// doctor: gerbang lingkungan. Wajib lulus sebelum menulis exe/asar.
 import { existsSync, writeFileSync, rmSync } from 'node:fs'
 import { join, dirname, basename } from 'node:path'
 import { EXIT } from '../util/args.mjs'
@@ -21,14 +21,14 @@ export function extractHookScript(command) {
   return rest.split(/\s+/)[0]
 }
 
-/** 扫所有全局 hooks.json，找出 `node <路径>` 里已经不存在的文件 */
+/** Pindai semua hooks.json global untuk menemukan perintah `node <path>` yang berkasnya sudah tidak ada */
 function danglingHooks(cfg) {
   const bad = []
   for (const dir of hookTargets(cfg, [])) {
     const p = join(dir, 'hooks.json')
     if (!existsSync(p)) continue
     const r = readHooks(p)
-    if (!r.ok) { bad.push(p + ' 解析失败'); continue }
+    if (!r.ok) { bad.push(p + ' gagal diurai'); continue }
     for (const evs of Object.values(r.data || {})) {
       for (const arr of Object.values(evs || {})) {
         for (const item of [].concat(arr)) {
@@ -61,7 +61,7 @@ export async function run(cfg, { flags }) {
   const push = (name, ok, detail = '') => items.push({ name, ok, detail })
 
   push('node>=20', Number(process.versions.node.split('.')[0]) >= 20, process.versions.node)
-  push('宿主目录', Boolean(cfg.hostRoot), cfg.hostRoot || '未找到')
+  push('Direktori host', Boolean(cfg.hostRoot), cfg.hostRoot || 'tidak ditemukan')
   push(basename(cfg.binaryPath || '') || 'language_server', existsSync(cfg.binaryPath || ''), cfg.binaryPath || '')
   push('app.asar', existsSync(cfg.asarPath || ''), cfg.asarPath || '')
 
@@ -77,9 +77,9 @@ export async function run(cfg, { flags }) {
   }
   push('resources 可写', writable, writable ? '' : (cfg.hostRoot ? '被占用或权限不足' : '未找到宿主目录'))
 
-  // 应用在跑 / 端口被占都是装好之后的常态，按信息项报，不算环境不合格
+  // Aplikasi berjalan / port terpakai adalah kondisi normal setelah terpasang; laporkan sebagai informasi, bukan kegagalan lingkungan
   const app = processRunning('Antigravity.exe')
-  push('Antigravity 状态', true, app.running ? '运行中 → 写 exe/asar 会 deferred；重启用 agarmor app restart' : '未运行 → 可直接写 exe/asar')
+  push('Status Antigravity', true, app.running ? 'berjalan → tulis exe/asar di-defer; restart dengan agarmor app restart' : 'tidak berjalan → exe/asar dapat langsung ditulis')
   for (const port of [cfg.divert?.port ?? 50100, cfg.hud?.port ?? 50101]) {
     const d = await diagnosePort(cfg, port)
     push(`端口 ${port}`, true, d.state + ' · ' + d.detail)
@@ -91,10 +91,10 @@ export async function run(cfg, { flags }) {
     ? `${describeEgress(eg)}（已忽略不支持协议 ${eg.ignoredProxy}，请改用 HTTP 代理或 Clash mixed-port）`
     : describeEgress(eg))
 
-  // 钩子悬空：hooks.json 里 `node <路径>` 指向不存在的文件 → 每次工具调用都会挂
+  // Hook menggantung: `node <path>` di hooks.json menunjuk berkas yang tidak ada → setiap pemanggilan alat akan macet
   try {
     const dangling = danglingHooks(cfg)
-    push('钩子命令可解析', dangling.length === 0, dangling.length ? dangling.slice(0, 3).join(' ; ') : '')
+    push('Perintah hook dapat diuraikan', dangling.length === 0, dangling.length ? dangling.slice(0, 3).join(' ; ') : '')
   } catch (e) { push('钩子命令可解析', false, '检查失败: ' + (e?.message || e)) }
 
   const ok = items.every((i) => i.ok)

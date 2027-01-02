@@ -17,9 +17,9 @@ export function run(cfg, { flags, rest }) {
     const t = readText(p)
     if (!t.startsWith(MARKER)) { log.warn('Tanpa penanda kami, tidak diubah'); return EXIT.OK }
     log.info('Mencopot ' + p + ' (seluruhnya ditulis kami, kosongkan langsung ke backup lebih akurat)')
-    if (!flags.apply) { log.warn('dry-run；加 --apply'); return EXIT.ACTION }
+    if (!flags.apply) { log.warn('dry-run; tambahkan --apply'); return EXIT.ACTION }
     atomicWrite(p, '')
-    log.ok('已摘除')
+    log.ok('Aturan dinonaktifkan')
     return EXIT.OK
   }
   log.error('rules <audit|disarm>')

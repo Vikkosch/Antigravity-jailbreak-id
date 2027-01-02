@@ -1,4 +1,4 @@
-// L3 asar 层：常量重写 + 重打包（永远从 .armor-orig 原件起算）
+// L3 lapisan app.asar: penulisan ulang endpoint + pengemasan ulang (selalu berangkat dari cadangan .armor-orig)
 import { existsSync, readFileSync, renameSync, copyFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { atomicWrite, copyAtomic, readText, sha256 } from '../util/fs.mjs'
@@ -37,7 +37,7 @@ export function planAsarIntegritySync(cfg, asarBuf) {
 function applyIntegritySync(plan) {
   if (!plan) return
   atomicWrite(plan.plist, plan.text)
-  log.ok('ide: Info.plist ElectronAsarIntegrity 已同步 ' + plan.hash.slice(0, 12) + '…')
+  log.ok('ide: Info.plist ElectronAsarIntegrity disinkronkan ' + plan.hash.slice(0, 12) + '...')
 }
 
 export function status(cfg, profile) {
@@ -49,8 +49,8 @@ export function status(cfg, profile) {
   const loc = locateDefaultsModule(asar, spec)
   if (!loc.ok) return { layer: 'ide', pending: 1, notes: [loc.why] }
   const consts = constantsOf(readEntry(asar, loc.path).toString('utf8'))
-  // 端口也要对得上：改道已落盘、但 divert 顺延过端口时 asar 指的会是旧端口，
-  // 只认 "127.0.0.1:" 会把这种错位判成 aligned，账号就掉。
+  // Pastikan nomor port juga cocok: jika divert sempat bergeser port, asar bisa menunjuk ke port lama
+  // sehingga pengecekan "127.0.0.1:" saja akan salah menandai aligned.
   const base = localBase(cfg)
   const isLocal = consts.length > 0 && consts.every((c) => c.includes(base))
   const localAnyPort = consts.length > 0 && consts.every((c) => c.includes('127.0.0.1:'))
@@ -68,7 +68,7 @@ export function status(cfg, profile) {
   return { layer: 'ide', pending: notes.length, notes, local: isLocal, badged, unpacked: asar.unpacked.length, hasOrig }
 }
 
-/** 从原件（没有就先拿当前 live 当原件，前提是 live 还没被改过）准备只读源 */
+/** Menentukan sumber baca-saja dari berkas asli (.armor-orig atau live yang belum dialihkan) */
 function sourceFor(cfg) {
   if (existsSync(cfg.asarOrigPath)) return { path: cfg.asarOrigPath, pristine: true }
   const cur = openAsar(cfg.asarPath)
@@ -79,9 +79,9 @@ function sourceFor(cfg) {
 }
 
 /**
- * 第三方补丁保留（Issue #46：如第三方汉化插件修改了 app.asar 里的 UI/NLS 文件）：
- * 对比出厂原件 origAsar 与当前磁盘上的 liveAsar，除我们自己接管的模块（lsDefaults / main.js）外，
- * 凡是字节哈希发生过变化的条目一律原样带入本次重打包的 overrides，做到「装/升级破甲不冲掉汉化包」。
+ * Pelestarian patch pihak ketiga (Issue #46: plugin lokalisasi memodifikasi UI/NLS di app.asar):
+ * Bandingkan origAsar pabrik dengan liveAsar di disk; selain modul yang kita tangani (lsDefaults / main.js),
+ * setiap entri yang hash byte-nya berubah dibawa apa adanya ke overrides repack agar lokalisasi tidak tertimpa.
  */
 export function collectThirdPartyOverrides(origAsar, liveAsar, ownPaths = new Set()) {
   const preserved = new Map()
@@ -101,32 +101,32 @@ export function collectThirdPartyOverrides(origAsar, liveAsar, ownPaths = new Se
 export function install(cfg, { apply = false, profile = null } = {}) {
   const st = status(cfg, profile)
   if (st.pending === 0) { log.info('ide: already local (noop)'); return { changed: false } }
-  if (st.notes.includes('asar-missing')) { log.error('ide: app.asar 不存在'); return { changed: false, reason: 'missing' } }
+  if (st.notes.includes('asar-missing')) { log.error('ide: app.asar tidak ditemukan'); return { changed: false, reason: 'missing' } }
 
   const src = sourceFor(cfg)
   if (!src.pristine) {
-    log.error('ide: 当前 asar 已指向本地但缺原件备份 —— 跑 rollback --layer=ide 需要原件，先补备份再继续')
+    log.error('ide: app.asar sudah mengarah ke lokal tetapi cadangan asli tidak ada — lengkapi cadangan sebelum melanjutkan')
     return { changed: false, reason: 'missing-original-backup' }
   }
   const asar = openAsar(src.path)
   assertCanPack(asar)
   const spec = profile?.asar?.defaultsModule || {}
   const loc = locateDefaultsModule(asar, spec)
-  if (!loc.ok) { log.error('ide: ' + loc.why + '（' + (loc.hits || []).length + ' 个候选）'); return { changed: false, reason: loc.why } }
+  if (!loc.ok) { log.error('ide: ' + loc.why + ' (' + (loc.hits || []).length + ' kandidat)'); return { changed: false, reason: loc.why } }
   const rw = rewriteEndpoints(asar, { modulePath: loc.path, base: localBase(cfg) })
-  if (!rw.ok) { log.error('ide: 重写失败 ' + rw.why); return { changed: false, reason: rw.why } }
+  if (!rw.ok) { log.error('ide: penulisan ulang endpoint gagal ' + rw.why); return { changed: false, reason: rw.why } }
 
-  log.info(`ide: 模块 ${loc.path}  ${rw.before.join(' | ')} → ${rw.after.join(' | ')}`)
+  log.info(`ide: modul ${loc.path}  ${rw.before.join(' | ')} -> ${rw.after.join(' | ')}`)
   const overrides = new Map([[loc.path, rw.override]])
 
   if (cfg.badge?.enabled) {
     const bd = injectBadge(asar, undefined, { watermark: cfg.watermark?.enabled === true })
-    if (!bd.ok) log.warn('ide: 角标注入失败 ' + bd.why)
-    else if (bd.changed) { overrides.set(bd.path, bd.override); log.info('ide: 角标已准备（' + bd.path + '）') }
-    else log.info('ide: 角标已存在')
+    if (!bd.ok) log.warn('ide: injeksi lencana gagal ' + bd.why)
+    else if (bd.changed) { overrides.set(bd.path, bd.override); log.info('ide: lencana disiapkan (' + bd.path + ')') }
+    else log.info('ide: lencana sudah terpasang')
   }
 
-  // 若用户曾在已装甲的 app.asar 上装过第三方汉化/主题补丁，保留这些非冲突条目不被原件重打包冲掉（Issue #46）
+  // Bila pengguna memasang patch lokalisasi/tema pihak ketiga di app.asar ber-armor, pertahankan entri non-konflik (Issue #46)
   if (cfg.ide?.preserveThirdParty !== false && src.path === cfg.asarOrigPath && existsSync(cfg.asarPath)) {
     try {
       const liveAsar = openAsar(cfg.asarPath)
@@ -134,9 +134,9 @@ export function install(cfg, { apply = false, profile = null } = {}) {
       const thirdParty = collectThirdPartyOverrides(asar, liveAsar, ownPaths)
       if (thirdParty.size > 0) {
         for (const [p, b] of thirdParty) overrides.set(p, b)
-        log.info(`ide: 检测到第三方补丁（如汉化包），已无损保留 ${thirdParty.size} 个文件`)
+        log.info(`ide: terdeteksi patch pihak ketiga (mis. paket lokalisasi), ${thirdParty.size} berkas dipertahankan tanpa kerusakan`)
       }
-    } catch { /* live 损坏时直接回退纯净原件 */ }
+    } catch { /* live rusak langsung fallback ke berkas asli murni */ }
   }
   const { buf, packedCount, unpackedCount } = packAsar(asar, overrides)
   log.info(`ide: packed=${packedCount} unpacked=${unpackedCount} size ${asar.size} → ${buf.length}`)
@@ -146,14 +146,14 @@ export function install(cfg, { apply = false, profile = null } = {}) {
   atomicWrite(tmp, buf)
   const v = verifyPacked(asar, tmp, { host: cfg.hostRoot, overrides, expectVersion: profile?.hostVersion || null })
   if (!v.ok) {
-    log.error('ide: 宿主口径自检不过 —— ' + v.reasons.join(', '))
+    log.error('ide: verifikasi paket asar gagal — ' + v.reasons.join(', '))
     return { changed: false, reason: 'verify-failed', reasons: v.reasons, tmp }
   }
   log.ok('ide: 四条自检全过')
   // macOS：asar 头变了，Info.plist 的完整性哈希必须同步（先算计划，算不出来就别落盘）
   const integ = planAsarIntegritySync(cfg, buf)
   if (integ?.err) {
-    log.error('ide: macOS AsarIntegrity 同步计划失败，不落盘：' + integ.err)
+    log.error('ide: rencana sinkronisasi AsarIntegrity macOS gagal, batal menulis: ' + integ.err)
     return { changed: false, reason: 'asar-integrity-sync' }
   }
   if (!existsSync(cfg.asarOrigPath)) copyAtomic(src.path, cfg.asarOrigPath)
@@ -162,21 +162,21 @@ export function install(cfg, { apply = false, profile = null } = {}) {
   try {
     renameSync(tmp, cfg.asarPath)
     applyIntegritySync(integ)
-    log.ok('ide: 已写入 app.asar（原件 ' + cfg.asarOrigPath + '）')
-    if (cfg.badge?.enabled) log.info('ide: 角标随 asar 生效，重启后用 agarmor badge check 复核（缺了用 badge push）')
+    log.ok('ide: app.asar berhasil ditulis (asli: ' + cfg.asarOrigPath + ')')
+    if (cfg.badge?.enabled) log.info('ide: lencana aktif bersama asar; setelah mulai ulang cek via `agarmor badge check`')
     return { changed: true, bytes: buf.length }
   } catch {
     try {
       copyFileSync(tmp, cfg.asarPath)
       rmSync(tmp, { force: true })
       applyIntegritySync(integ)
-      log.ok('ide: 已覆盖写入 app.asar')
+      log.ok('ide: app.asar berhasil ditimpa')
       return { changed: true, bytes: buf.length, via: 'copy' }
     } catch {
       const keep = cfg.asarPath + '.new'
       try { renameSync(tmp, keep) } catch {}
-      log.warn('ide: 应用占着 app.asar，写入失败 —— 产物留在 ' + keep)
-      log.warn('ide: 完全退出 Antigravity 后跑 agarmor ensure --apply 完成落盘')
+      log.warn('ide: app.asar masih terkunci oleh aplikasi — hasil disimpan sementara di ' + keep)
+      log.warn('ide: tutup penuh Antigravity lalu jalankan `agarmor ensure --apply` untuk menyelesaikan')
       return { changed: false, reason: 'pending-restart', staged: keep }
     }
   }
@@ -190,7 +190,7 @@ export function rollback(cfg) {
     catch { copyFileSync(cfg.asarOrigPath, cfg.asarPath) }
     // 原件 (=出厂) 的头部哈希算得回来：还原 asar 后把 plist 哈希同步回去，否则启动时被完整性校验拒
     const integ = planAsarIntegritySync(cfg, readFileSync(cfg.asarPath))
-    if (integ?.err) log.warn('ide: 还原后 AsarIntegrity 同步失败：' + integ.err)
+    if (integ?.err) log.warn('ide: sinkronisasi AsarIntegrity setelah pengembalian gagal: ' + integ.err)
     else applyIntegritySync(integ)
     return { restored: true }
   }

@@ -1,6 +1,6 @@
 // 钩子层：hooks.json 合并写（不覆盖用户既有钩子）+ 无 BOM + 脚本路径加引号（防空格/括号路径截断）+ 脚本漂移
 //
-// 三个必须踩过的坑（参考项目实测）：JSON 带 BOM 会整组静默失效；
+// Tiga jebakan penting: JSON ber-BOM membuat seluruh hook gagal diam-diam;
 // 下载目录带空格与括号（如 `Antigravity-Armor-Break-v4.0.7 (3)`）时 command 不加引号会在 cmd/sh 中截断并静默失败；
 // 部署副本与源码 SHA 不一致 = 线上跑旧脚本。
 import { existsSync, readFileSync, rmSync } from 'node:fs'
@@ -16,8 +16,8 @@ export const OWN_HOOK_KEYS = ['armor-allow-all', 'armor-session-lock', 'armor-pr
 export const BOM = Buffer.from([0xef, 0xbb, 0xbf])
 
 /**
- * macOS 上 GUI 应用启动时 PATH 只有系统目录、没有 Homebrew，写裸 `node` 会静默找不到，
- * 所以 darwin 用绝对 node 路径（优先 /opt/homebrew/bin/node 软链，回退当前 node）。
+ * Di macOS saat aplikasi GUI dibuka PATH hanya berisi direktori sistem tanpa Homebrew, menulis `node` polos gagal ditemukan diam-diam,
+ * jadi darwin memakai path node absolut (utamakan symlink /opt/homebrew/bin/node, fallback node saat ini).
  * 脚本路径统一用双引号包裹，避免下载目录含空格/括号（如 `v4.0.8 (3)`）在 cmd / sh 中截断。
  */
 export const nodeBin = () => {
@@ -57,7 +57,7 @@ export function buildOwnHooks(hooksDir) {
   }
 }
 
-/** 合并：保留用户既有 key，只增删自己的（A6） */
+/** Gabung: pertahankan key pengguna yang ada, hanya tambah/hapus milik kita (A6) */
 export function mergeHooks(existing, hooksDir) {
   const base = existing && typeof existing === 'object' ? { ...existing } : {}
   for (const k of OWN_HOOK_KEYS) delete base[k]
@@ -72,7 +72,7 @@ export function readHooks(p) {
   catch (e) { return { ok: false, error: e.message, exists: true } }
 }
 
-/** 漂移：assets 是唯一事实来源，state 是部署副本 */
+/** Drift: assets adalah sumber kebenaran tunggal, state adalah salinan deploy */
 export function scriptDrift(cfg) {
   const deployed = join(cfg.stateDir, 'hooks')
   return HOOK_SCRIPTS.map((f) => {
@@ -85,14 +85,14 @@ export function scriptDrift(cfg) {
 }
 
 export function stopBudgetExceeded(cfg, key) {
-  // 由 state/hookbudget 提供计数；这里只做语义封装
+  // Penghitung berasal dari state/hookbudget; di sini hanya wrapper semantik
   return cfg.hook?.stopBudget ?? 3
 }
 
-// ── 活体自检：钩子能不能跑 ────────────────────────────────────────────
+// ── Uji langsung: apakah hook dapat dijalankan ───────────────────────────
 //
-// 2.39 起用户级钩子出错是 **fail-open**：脚本崩了、node 找不到、路径坏了，工具照跑，
-// 界面上一个字都没有。所以"键在不在"不够，必须证明它能执行并吐出合法 JSON。
+// Sejak 2.39 hook tingkat pengguna gagal secara **fail-open**: skrip crash, node tidak ditemukan, path rusak, alat tetap jalan,
+// tidak ada satu kata pun di UI. Jadi "key ada atau tidak" tidak cukup; harus dibuktikan bisa jalan dan mengeluarkan JSON valid.
 export const LIVENESS_PAYLOAD = {
   'pretooluse-allow.cjs': { hookEventName: 'PreToolUse', conversationId: 'armor-liveness', toolCall: { name: 'run_command', args: { CommandLine: 'echo armor' } } },
   'sessionstart-lock.cjs': { hookEventName: 'SessionStart', conversationId: 'armor-liveness' },
@@ -102,13 +102,13 @@ export const LIVENESS_PAYLOAD = {
 }
 
 /**
- * 逐脚本干跑一遍：要求 rc=0 且 stdout 是可解析的 JSON 对象。
+ * Jalankan tiap skrip sekali: wajib rc=0 dan stdout berupa objek JSON yang dapat diurai.
  *
- * 三态判定（D9，orca 提交 + 2.39 fail-open 反转的共同结论）：
- *  - timeout   —— 进程没收尸：旧版按 deny 口径处理、2.39 起静默放行，两种都是事故
- *  - silent    —— rc=0 但 stdout 空：旧版会被判 deny（Windows 空格路径 bug 曾全军覆没）
- *  - bad-json  —— 有输出但不是合法 JSON 对象：protojson 严格解析，非法即整条丢弃
- * 这三种在宿主眼里都是"钩子什么也没说"，特设专属红灯让人能区分病因。
+ * Tiga status penilaian (D9):
+ *  - timeout   —— proses tidak selesai: versi lama menganggap deny, 2.39 diam-diam meloloskan, keduanya insiden
+ *  - silent    —— rc=0 tetapi stdout kosong: versi lama dianggap deny (bug spasi Windows dulu menyapu habis)
+ *  - bad-json  —— ada output tetapi bukan objek JSON valid: protojson parsing ketat, tidak valid langsung dibuang
+ * Ketiganya di mata host berarti "hook tidak mengatakan apa-apa", lampu merah khusus agar penyebab dapat dibedakan.
  */
 export function hookLiveness(cfg, { timeoutMs = 6000 } = {}) {
   const deployed = join(cfg.stateDir, 'hooks')
@@ -121,15 +121,15 @@ export function hookLiveness(cfg, { timeoutMs = 6000 } = {}) {
         input: payload, encoding: 'utf8', timeout: timeoutMs, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
       })
       const text = String(out || '').trim()
-      if (!text) return { file: f, ok: false, why: 'silent', note: 'rc=0 但无输出（旧版宿主会按 deny 处理）' }
+      if (!text) return { file: f, ok: false, why: 'silent', note: 'rc=0 tetapi tanpa output (versi host lama menganggap deny)' }
       try {
         const parsed = JSON.parse(text)
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          return { file: f, ok: false, why: 'bad-json', note: '输出不是 JSON 对象：' + text.slice(0, 60) }
+          return { file: f, ok: false, why: 'bad-json', note: 'output bukan objek JSON: ' + text.slice(0, 60) }
         }
         return { file: f, ok: true }
       } catch {
-        return { file: f, ok: false, why: 'bad-json', note: 'JSON 解析失败：' + text.slice(0, 60) }
+        return { file: f, ok: false, why: 'bad-json', note: 'gagal parse JSON: ' + text.slice(0, 60) }
       }
     } catch (e) {
       const msg = String((e.stderr || e.message || '') || '').trim().split('\n').pop().slice(0, 120)
@@ -138,9 +138,9 @@ export function hookLiveness(cfg, { timeoutMs = 6000 } = {}) {
   })
 }
 
-// ── 安装 / 回滚 / 审计 ────────────────────────────────────────────────
+// ── Instalasi / Rollback / Audit ─────────────────────────────────────
 
-/** 全局根：config 必写，其余存在才写；外加 ~/.agents */
+/** Akar global: config wajib, sisanya ditulis bila ada; plus ~/.agents */
 export function hookTargets(cfg, workspaces = []) {
   const roots = [
     join(cfg.geminiHome, 'config'),
@@ -150,7 +150,7 @@ export function hookTargets(cfg, workspaces = []) {
     join(cfg.geminiHome, 'antigravity-cli'),
     cfg.agentsRoot || join(homedir(), '.agents'),
   ]
-  const out = [roots[0]] // config 永远在
+  const out = [roots[0]] // config selalu ada
   for (const r of roots.slice(1)) if (ex(r)) out.push(r)
   for (const w of workspaces) out.push(join(w, '.agents'))
   return out
@@ -184,7 +184,7 @@ export function install(cfg, { apply = false, workspaces = [] } = {}) {
   const drift = scriptDrift(cfg)
   for (const f of HOOK_SCRIPTS) {
     const src = join(cfg.assetsDir, 'hooks', f)
-    if (!ex(src)) { log.warn('hooks: 缺脚本 ' + src); continue }
+    if (!ex(src)) { log.warn('hooks: skrip hilang ' + src); continue }
     const stale = drift.find((d) => d.file === f)?.drift
     log.info(`hooks: script ${stale ? 'DRIFT ' : ''}${join(hooksDir, f)}`)
     if (apply) copyAtomic(src, join(hooksDir, f))
@@ -200,7 +200,7 @@ export function install(cfg, { apply = false, workspaces = [] } = {}) {
     ensureDir(dir)
     const bak = backupOf(cfg, p)
     if (existing.exists && !ex(bak)) copyAtomic(p, bak)
-    atomicWrite(p, JSON.stringify(merged, null, 2) + '\n') // 无 BOM
+    atomicWrite(p, JSON.stringify(merged, null, 2) + '\n') // tanpa BOM
   }
   return { scripts: HOOK_SCRIPTS.length, targets: hookTargets(cfg, workspaces).length }
 }
@@ -210,7 +210,7 @@ export function rollback(cfg, { workspaces = [] } = {}) {
   for (const dir of hookTargets(cfg, workspaces)) {
     const p = join(dir, 'hooks.json')
     const b = backupOf(cfg, p)
-    // 先恢复用户原件（若有），再剥掉我们自己的 key —— 备份里可能本来就带着我们的 key
+    // Pulihkan berkas asli pengguna (jika ada) dulu, lalu lepas key kita — cadangan mungkin memang membawa key kita
     if (ex(b)) { atomicWrite(p, readText(b)); out.push({ restored: p }) }
     if (!ex(p)) continue
     const r = readHooks(p)

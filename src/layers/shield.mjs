@@ -1,9 +1,9 @@
-// 账号风控熔断器 + 实时请求遥测台账（零外部依赖）
+// Pemutus risiko akun + catatan telemetri permintaan langsung (nol dependensi luar)
 //
-// 事故背景（Issue #26 / #43）：
-//   短时间内连续撞 Google 服务端内容拦截（Prohibited Use / content safety filters / 429）时，
-//   若继续自动重试等于拿同一个账号连撞风控墙，轻则 3 倍烧额度、重则触发账号封禁。
-//   熔断器按滑动时间窗记账：达阈值立即进入 COOLING 冷却态，自动抑制上游重试并向 HUD 亮红警。
+// Latar belakang insiden (Issue #26 / #43):
+//   Saat berulang kali terkena intercept konten server Google (Prohibited Use / content safety filters / 429) dalam waktu singkat,
+//   retry otomatis terus-menerus sama dengan menabrak tembok risiko dengan akun sama, ringan 3x kuota, berat ban akun.
+//   Pemutus mencatat per jendela geser: mencapai ambang langsung COOLING, menahan retry upstream dan menyalakan alarm merah di HUD.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 

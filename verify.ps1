@@ -55,4 +55,4 @@ if ($s2 -eq 0 -and $s3 -eq 0 -and $s4 -eq 0) {
   Write-Host '[!] 自检没过。请重跑 安装.cmd 或 00-点我开始.cmd 自愈。' -ForegroundColor Yellow
 }
 Write-Host ''
-try { if (-not [Console]::IsInputRedirected) { Read-Host '按回车退出' } } catch {}
+try { if (-not [Console]::IsInputRedirected) { Read-Host 'Tekan Enter untuk keluar' } } catch {}

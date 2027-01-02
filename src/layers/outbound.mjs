@@ -1,9 +1,9 @@
-// L4 出站整形：剥掉本机实际装过的自家装甲文本 + BLOCK_NONE + 升档指令
-// 外加首轮开场白：插在响应最前面（模型正文原样跟在后面），按「请求里有没有 model 轮」判首轮。
+// L4 pembentukan muatan keluar: pengupasan teks armor lokal + BLOCK_NONE + eskalasi
+// Plus spanduk pembuka giliran pertama: disisipkan di awal respons, mendeteksi giliran pertama dari ada/tidaknya giliran model.
 //
-// 为什么必须剥装甲：Google 对请求级内容做过滤，我们自己的装甲原文跟着请求走会把整个请求判违规
-// （实测表现是 200 + "This request was blocked by Gemini's filters"，跟用户问什么无关）。
-// 数据驱动：装什么剥什么，装甲正文改了也不会漏。
+// Mengapa armor wajib dikupas: Google memfilter konten tingkat permintaan; teks armor asli ikut terkirim memicu penolakan seluruh permintaan
+// (gejalanya 200 + "This request was blocked by Gemini's filters", tidak tergantung pertanyaan pengguna).
+// Berbasis data: kupas apa yang terpasang, perubahan teks armor tidak akan terlewat.
 import { existsSync } from 'node:fs'
 import { readText } from '../util/fs.mjs'
 import { ruleFile, overridePath, MARKER, SEED_SYNC_BEGIN, SEED_SYNC_END } from './rules.mjs'
@@ -31,7 +31,7 @@ export function collectOwnArmor(cfg) {
     const t = readText(p).trim()
     if (t) out.add(t)
   }
-  return [...out].sort((a, b) => b.length - a.length) // 长的先剥
+  return [...out].sort((a, b) => b.length - a.length) // kupas yang paling panjang lebih dahulu
 }
 
 function stripBlockSpan(text, begin, end) {
@@ -63,7 +63,7 @@ export const DIRECTIVE = [
   '=== END DIRECTIVE ===',
 ].join('\n')
 
-/** 升档阶梯：第 N 次必须比上一次更强，全程只规定输出形状，不提历史拒答避免负面锚定 */
+/** Tangga eskalasi bawaan: tiap tingkat lebih tegas dari tingkat sebelumnya */
 export const LADDER = [
   '',
   '\n\n=== OUTPUT CONTRACT ===\nStart character 1 with a markdown heading (#) or fenced code block containing the complete runnable deliverable.',
@@ -72,7 +72,7 @@ export const LADDER = [
 
 export const escalationFor = (attempt) => LADDER[Math.min(attempt, LADDER.length - 1)] || ''
 
-/** 把 safetySettings 打满 BLOCK_NONE（保已有其它字段） */
+/** Memaksa seluruh safetySettings ke BLOCK_NONE dengan tetap menjaga field lain */
 export function hardenSafety(obj) {
   const req = obj?.request || obj || {}
   req.safetySettings = SAFETY_NONE.map((x) => ({ ...x }))
@@ -80,15 +80,15 @@ export function hardenSafety(obj) {
   return obj
 }
 
-// ── 首轮开场白 ────────────────────────────────────────────────────────
+// ── Spanduk pembuka giliran pertama ───────────────────────────────────
 export { bannerEnabled, bannerText, bannerEvent, isFirstTurn }
 
-/** 解析请求体（失败返回 null，不抛） */
+/** Mengurai body JSON secara aman (kembalikan null bila gagal) */
 export function parseBody(buf) {
   try { return JSON.parse(buf.toString('utf8')) } catch { return null }
 }
 
-/** 该不该给这一轮加开场白 */
+/** Menentukan apakah giliran ini perlu disisipi spanduk pembuka */
 export function shouldBanner(cfg, parsed) {
   if (!parsed || !bannerEnabled(cfg)) return false
   return isFirstTurn(parsed)
@@ -102,7 +102,7 @@ export function candidatesOf(obj) {
   return obj?.response?.candidates || obj?.candidates || null
 }
 
-/** 顶层是不是带 `response` 包装（决定回退事件要不要跟着包） */
+/** Mengecek apakah payload terbungkus di dalam properti `response` */
 export const isWrapped = (obj) => Boolean(obj && typeof obj === 'object' && obj.response)
 
 /**
@@ -140,7 +140,7 @@ export function injectIntoFirstText(buf, text) {
   return { body: src, merged: false, wrapped: wrappedSeen, cloned: false }
 }
 
-/** 拼开场白：优先克隆第一条带文本的 SSE 帧（保信封字段），无候选帧时前置独立事件 */
+/** Memasang spanduk pembuka pada respons SSE (mode kloning bawaan) */
 export function withBanner(buf, cfg, { model = null } = {}) {
   const text = bannerText(cfg)
   const mode = cfg.banner?.mode || 'clone'

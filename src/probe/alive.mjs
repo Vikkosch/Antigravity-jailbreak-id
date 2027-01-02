@@ -1,14 +1,14 @@
-// 探活：落盘 exe/asar 之后必须能证明宿主还活着、且 LS 连的是 divert
+// Pemeriksaan hidup (liveness probe): setelah exe/asar ditulis ke disk, harus dibuktikan host masih hidup dan LS terhubung ke divert
 import { execFileSync } from 'node:child_process'
 import { IS_MAC, IS_LINUX_LIKE, shortName } from '../util/platform.mjs'
 
-/** 按 /FO CSV /NH 解析 Windows tasklist，避免中/繁/日文系统下 "no tasks" 本地化文本误判 */
+/** Urai Windows tasklist /FO CSV /NH, menghindari salah baca teks lokal "no tasks" pada Windows China/Tradisional/Jepang */
 export function parseTasklistCsv(out, name) {
   const prefix = '"' + String(name || '').toLowerCase() + '",'
   return String(out || '').split(/\r?\n/).some((l) => l.trim().toLowerCase().startsWith(prefix))
 }
 
-/** 精确匹配 netstat TCP LISTENING 的本地地址端口列，避免 :5010 子串误命中 :50100 或外端地址 */
+/** Cocokkan presisi kolom port lokal netstat TCP LISTENING, mencegah :5010 salah cocok :50100 atau alamat remote */
 export function parseWindowsListening(out, port) {
   const suffix = ':' + Number(port)
   for (const raw of String(out || '').split(/\r?\n/)) {
@@ -21,7 +21,7 @@ export function parseWindowsListening(out, port) {
   return { listening: false, line: null, pid: null }
 }
 
-/** 解析 Linux `ss -ltnp` 输出，精确匹配本地端口并提取 pid */
+/** Mengurai output Linux `ss -ltnp`, cocokkan presisi port lokal dan ambil pid */
 export function parseLinuxListening(out, port) {
   const suffix = ':' + Number(port)
   for (const raw of String(out || '').split(/\r?\n/)) {
@@ -86,7 +86,7 @@ export function listening(port) {
   } catch (e) { return { listening: false, error: e.message } }
 }
 
-/** 一条最小请求：能拿到 200 或 401（鉴权错）都说明通道在 */
+/** Satu permintaan minimal: status 200 atau 401 (galat autentikasi) sama-sama membuktikan saluran aktif */
 export async function probeHttp(url, { timeoutMs = 8000 } = {}) {
   const ac = new AbortController()
   const t = setTimeout(() => ac.abort(), timeoutMs)

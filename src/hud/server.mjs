@@ -1,4 +1,4 @@
-// 本机实时遥测 HUD（零外部依赖，纯原生 Node http + 离线 HTML/CSS/JS）
+// HUD telemetri langsung lokal (nol dependensi luar, Node http murni + HTML/CSS/JS offline)
 import { createServer } from 'node:http'
 
 export function renderHudHtml({ statsUrl = '/__agarmor_stats', resetUrl = '/__agarmor_shield_reset' } = {}) {
@@ -40,8 +40,8 @@ export function renderHudHtml({ statsUrl = '/__agarmor_stats', resetUrl = '/__ag
 <div class="wrap">
   <header>
     <div>
-      <h1>AGARMOR // LIVE TELEMETRY HUD <span class="sub" style="font-weight:400">· 无限N代 · <a href="https://openorigin.link/" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none">O站 openorigin.link</a></span></h1>
-      <div class="sub" id="meta">连接中...</div>
+      <h1>AGARMOR // LIVE TELEMETRY HUD <span class="sub" style="font-weight:400">· Infinite-N · <a href="https://openorigin.link/" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none">O-Station openorigin.link</a></span></h1>
+      <div class="sub" id="meta">Menghubungkan...</div>
     </div>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
       <span id="shield" class="pill armed">SHIELD ARMED</span>
@@ -67,7 +67,7 @@ export function renderHudHtml({ statsUrl = '/__agarmor_stats', resetUrl = '/__ag
     <thead>
       <tr><th>Time</th><th>Model</th><th>Frame</th><th>Lane</th><th>Status</th><th>Verdict</th><th>Latency</th><th>Tries</th></tr>
     </thead>
-    <tbody id="rows"><tr><td colspan="8" style="color:var(--muted)">暂无请求记录</td></tr></tbody>
+    <tbody id="rows"><tr><td colspan="8" style="color:var(--muted)">Belum ada catatan permintaan</td></tr></tbody>
   </table>
 </div>
 <script>
@@ -110,9 +110,9 @@ async function refresh() {
     $('rows').innerHTML = evs.length ? evs.map((e) => {
       const t = new Date(e.at).toTimeString().slice(0, 8);
       return '<tr><td>' + t + '</td><td>' + esc(e.model) + '</td><td>' + esc(e.frame) + '</td><td>' + esc(e.lane) + '</td><td>' + esc(e.status) + '</td><td class="v-' + esc(e.verdict) + '">' + esc(e.verdict) + '</td><td>' + esc(e.ms) + 'ms</td><td>' + esc(e.attempts) + '</td></tr>';
-    }).join('') : '<tr><td colspan="8" style="color:var(--muted)">暂无请求记录</td></tr>';
+    }).join('') : '<tr><td colspan="8" style="color:var(--muted)">Belum ada catatan permintaan</td></tr>';
   } catch (e) {
-    $('meta').textContent = '无法连接本地 divert 代理：' + (e && e.message || e);
+    $('meta').textContent = 'Tidak dapat terhubung ke proksi divert lokal: ' + (e && e.message || e);
   }
 }
 $('resetBtn').onclick = async () => { try { await fetch(RESET, { method: 'POST' }); refresh(); } catch {} };
@@ -143,7 +143,7 @@ setInterval(refresh, 2000);
 </html>`
 }
 
-/** 独立 HUD 服务：监听 127.0.0.1:<hudPort>，把 stats/reset 转发给本机 divert 代理 */
+/** Layanan HUD mandiri: mendengarkan 127.0.0.1:<hudPort>, meneruskan stats/reset ke proksi divert lokal */
 export function createHudServer({ divertPort = 50100 } = {}) {
   const base = `http://127.0.0.1:${Number(divertPort) || 50100}`
   const html = renderHudHtml({ statsUrl: '/api/stats', resetUrl: '/api/shield/reset' })
