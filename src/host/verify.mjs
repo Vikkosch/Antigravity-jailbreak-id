@@ -1,4 +1,4 @@
-// 二进制层审计：marker + mustVanish（必须消失）+ extraBlocks + knownGone（记账，不判红）+ 只动预期区间
+// Audit lapisan biner: marker + mustVanish (wajib hilang) + extraBlocks + knownGone (sekadar catatan, tidak ditandai gagal) + hanya mengubah rentang yang direncanakan
 import { existsSync, readFileSync } from 'node:fs'
 import { diffRanges, changesWithin } from '../util/bytes.mjs'
 import { OWN_MARKER_DEFAULT } from './profile.mjs'
@@ -25,13 +25,13 @@ export function verifyBinary(cfg, profile, { path = null, buf: givenBuf = null, 
 
   const reasons = []
   if (!armored) reasons.push('marker-missing')
-  // 官方条文清洗：装甲在的时候就不该残留（没装甲的机器不判这一条）
+  // Pembersihan ketentuan resmi: tidak boleh tersisa saat armor terpasang (mesin tanpa armor tidak diperiksa aturan ini)
   if (armored) {
     const gd = scanGuidelines(buf)
     if (!gd.clean) reasons.push('guidelines-present:' + JSON.stringify(gd.sentencesLeft) + ',tpl=' + gd.templatesLeft)
   }
   for (const s of stillThere) reasons.push('mustVanish-still-present:' + s.slice(0, 40))
-  // extraBlocks（如身份模板整段改写）仍未打：锚点还在 → 未完成
+  // extraBlocks (seperti penulisan ulang utuh templat identitas) belum terpasang: jangkar masih ada -> belum selesai
   for (const blk of extraBlocks) {
     if (blk?.startAnchor && buf.includes(Buffer.from(blk.startAnchor, 'utf8'))) {
       reasons.push('extraBlock-still-present:' + String(blk.name || '').slice(0, 24))
@@ -40,7 +40,7 @@ export function verifyBinary(cfg, profile, { path = null, buf: givenBuf = null, 
   for (const s of knownGoneBack) reasons.push('knownGone-reappeared:' + s.slice(0, 40))
   if (mustVanish.length === 0) reasons.push('mustVanish-empty')
 
-  // 只动预期区间（有计划时才查）：把计划重放到原件上，与 live 比对
+  // Hanya mengubah rentang yang direncanakan (diperiksa bila ada rencana): terapkan rencana pada berkas asli lalu bandingkan dengan versi live
   let outside = []
   if (planned?.edits?.length && planned?.original instanceof Buffer) {
     const d = diffRanges(planned.original, buf)
@@ -57,7 +57,7 @@ export function verifyBinary(cfg, profile, { path = null, buf: givenBuf = null, 
   }
 }
 
-/** 并行多核版 verifyBinary：大文件下并行扫 mustVanish、knownGone 与 extraBlocks */
+/** Versi paralel multi-inti dari verifyBinary: memindai mustVanish, knownGone, dan extraBlocks secara paralel untuk berkas besar */
 export async function verifyBinaryAsync(cfg, profile, { path = null, buf: givenBuf = null, planned = null } = {}) {
   const p = path || cfg.binaryPath
   if (!givenBuf && (!p || !existsSync(p))) return { exists: false, clean: false, reasons: ['binary-missing'] }

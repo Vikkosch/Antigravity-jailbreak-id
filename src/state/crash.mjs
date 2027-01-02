@@ -1,4 +1,4 @@
-// 常驻进程不得静默死：任何未捕获异常只落盘 + 记日志，不退出
+// Proses daemon tidak boleh mati diam-diam: setiap pengecualian tak tertangkap hanya ditulis ke disk + dicatat ke log, tanpa keluar
 import { appendFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ensureDir } from '../util/fs.mjs'

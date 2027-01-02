@@ -1,11 +1,11 @@
-// 宿主根目录探测：四级兜底，写死路径只是最后一环
+// Deteksi direktori akar host: empat tingkat cadangan, path keras hanyalah tautan terakhir
 //
-// 顺序（越靠前越可信，全部都要过"像不像 Antigravity 安装目录"的结构校验）：
-//  1) --app / AGARMOR_APP 显式指定
-//  2) 运行中的 Antigravity 进程，从 exe 路径往上回溯
-//  3) 常见安装路径（O(1)，不扫盘）
-//  4) 注册表卸载项里的 InstallLocation / DisplayIcon
-// 探不到就返回 null，让调用方报"探测失败"，绝不猜一个不存在的目录继续跑。
+// Urutan (makin depan makin tepercaya, semua harus lolos validasi struktur "mirip direktori instalasi Antigravity"):
+//  1) --app / AGARMOR_APP ditentukan eksplisit
+//  2) proses Antigravity yang sedang berjalan, ditelusuri naik dari path exe
+//  3) path instalasi umum (O(1), tidak memindai disk)
+//  4) InstallLocation / DisplayIcon dari entri uninstall registri
+// Jika tidak ditemukan kembalikan null, agar pemanggil melaporkan "deteksi gagal", jangan pernah menebak direktori fiktif lalu lanjut jalan.
 import { existsSync, readdirSync, readlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -72,7 +72,7 @@ function fromRunningProcess() {
       if (looksLikeRoot(dir)) return dir
       dir = join(dir, '..')
     }
-  } catch { /* 没进程或没权限 */ }
+  } catch { /* tidak ada proses atau tidak ada izin */ }
   return null
 }
 
@@ -129,12 +129,12 @@ function fromRegistry() {
         let c = line.trim().replace(/^"(.*)"$/, '$1').split(',')[0]
         if (!c) continue
         if (existsSync(c)) {
-          // DisplayIcon 给的是文件，InstallLocation 给的是目录
+          // DisplayIcon memberikan file, InstallLocation memberikan direktori
           const dir = c.endsWith('.exe') ? join(c, '..') : c
           if (looksLikeRoot(dir)) return dir
         }
       }
-    } catch { /* 该根没有 */ }
+    } catch { /* akar ini tidak ada */ }
   }
   return null
 }
@@ -151,14 +151,14 @@ export function findHostRoot({ explicit = '' } = {}) {
     try {
       const dir = fn()
       if (dir) return { root: dir, how }
-    } catch { /* 下一级 */ }
+    } catch { /* tingkat berikutnya */ }
   }
   return { root: null, how: 'none' }
 }
 
-/** 明确的失败信息，别让人猜 */
+/** Pesan kegagalan yang jelas, jangan biarkan orang menebak */
 export function describeMissing() {
-  return 'Antigravity 安装目录探测失败：先启动一次应用，或用 --app=<目录> / AGARMOR_APP 指定'
+  return 'Deteksi direktori instalasi Antigravity gagal: jalankan aplikasi sekali dulu, atau tentukan dengan --app=<direktori> / AGARMOR_APP'
 }
 
 export function looksLikeHost(dir) {

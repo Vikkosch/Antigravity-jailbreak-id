@@ -1,4 +1,4 @@
-// reanchor：死锚重绑流水线。默认 dry-run 只出候选，accept 才写回画像。
+// reanchor: pipeline pengikatan ulang anchor mati. Bawaan dry-run hanya mengeluarkan kandidat, accept baru menulis balik ke profil.
 import { readFileSync } from 'node:fs'
 import { EXIT } from '../util/args.mjs'
 import { log } from '../util/log.mjs'
@@ -13,7 +13,7 @@ import { skeletonOf } from '../host/reanchor/normalize.mjs'
 
 export function run(cfg, { flags, opts }) {
   const prof = loadProfile(cfg, null, { autoAdapt: true, saveAdapted: false })
-  if (!prof.ok) { log.error('画像不可用: ' + prof.error); return EXIT.FATAL }
+  if (!prof.ok) { log.error('Profil tidak tersedia: ' + prof.error); return EXIT.FATAL }
   const profile = prof.profile
   let buf = readFileSync(cfg.binaryPath)
   const marker = Buffer.from(profile?.binary?.marker || OWN_MARKER_DEFAULT, 'utf8')
@@ -22,22 +22,22 @@ export function run(cfg, { flags, opts }) {
     const orig = origKey ? getOriginal(cfg, origKey) : null
     if (orig?.buf) {
       buf = orig.buf
-      log.info('reanchor: 当前二进制已装甲，自动改读内容寻址原件做候选扫描')
+      log.info('reanchor: biner saat ini sudah ber-armor, otomatis membaca salinan asli beralamat konten untuk pemindaian kandidat')
     }
   }
 
-  // 新判官先出清单（只提示）
+  // Daftar hakim baru ditampilkan dulu (hanya peringatan)
   const covered = [
     ...(profile.sentencePatches || []), ...(profile.fixedPatches || []), ...(profile.linePatches || []),
   ].map((p) => skeletonOf(p.probe))
   const fresh = scanNewJudges(buf, covered)
   if (fresh.length) {
-    log.warn(`发现 ${fresh.length} 条画像里没有的判官段落（只提示，不自动打）：`)
+    log.warn(`Ditemukan ${fresh.length} paragraf hakim yang belum ada di profil (hanya peringatan, tidak ditambal otomatis):`)
     for (const f of fresh.slice(0, 8)) log.raw('   + ' + f.probe.slice(0, 90))
   }
 
   const gone = (profile.verify?.knownGone || []).map((g) => (typeof g === 'string' ? { probe: g, repl: '', kind: 'sentence' } : g))
-  if (!gone.length) { log.ok('没有待重锚的死锚'); return EXIT.OK }
+  if (!gone.length) { log.ok('Tidak ada anchor mati yang perlu di-reanchor'); return EXIT.OK }
 
   const cands = []
   const coveredProbes = [
@@ -48,13 +48,13 @@ export function run(cfg, { flags, opts }) {
     const c = candidateFor(buf, { probe: entry.probe, repl: entry.repl }, { maxLine: profile.binary?.maxLine ?? 1400, covered: coveredProbes })
     if (!c.ok) { cands.push({ id: idx, kind, oldProbe: entry.probe, ok: false, why: c.why }); return }
     const s = scoreCandidate(c, { maxLine: profile.binary?.maxLine ?? 1400 })
-    // 候选自己也算“已占”，避免同一轮里两条抢同一行
+    // Kandidat sendiri dianggap "sudah terpakai", agar dua entri tidak berebut baris yang sama dalam satu putaran
     coveredProbes.push(c.probe)
     cands.push({ id: idx, kind, ...c, ...s })
   })
 
   if (!flags.json) {
-    log.raw('id  band    score  家族              余量  新锚（前 60）')
+    log.raw('id  band    score  famili            sisa  anchor baru (60 awal)')
     for (const c of cands) {
       if (!c.ok) { log.raw(`${String(c.id).padEnd(3)} MANUAL  -      -                 -     ${c.why}  ← ${c.oldProbe.slice(0, 44)}`); continue }
       const room = Buffer.byteLength(c.probe, 'utf8') - Buffer.byteLength(c.repl, 'utf8')
@@ -67,27 +67,27 @@ export function run(cfg, { flags, opts }) {
   const acceptIds = opts.accept ? String(opts.accept).split(',').map(Number) : []
   const acceptAll = Boolean(flags['accept-all'] || opts['accept-all'])
   const allOk = cands.every((c) => c.ok)
-  if (acceptAll && !allOk) { log.warn('还有 manual 候选，--accept-all 拒绝执行'); return EXIT.ACTION }
+  if (acceptAll && !allOk) { log.warn('Masih ada kandidat manual, --accept-all menolak dijalankan'); return EXIT.ACTION }
 
   const chosen = acceptAll ? cands.filter((c) => c.ok) : cands.filter((c) => acceptIds.includes(c.id))
   if (!chosen.length) {
-    log.info(`未指定 accept。候选 ${cands.filter((c) => c.ok).length}/${cands.length} 可接受（阈值 ${MIN_SCORE}），用 --accept=ID,ID 或全过后 --accept-all`)
+    log.info(`accept tidak ditentukan. Kandidat ${cands.filter((c) => c.ok).length}/${cands.length} dapat diterima (ambang ${MIN_SCORE}), gunakan --accept=ID,ID atau --accept-all setelah semua lolos`)
     return EXIT.OK
   }
 
   const lowScore = chosen.filter((c) => c.score < MIN_SCORE)
-  if (lowScore.length) { log.error('有低分候选: ' + lowScore.map((c) => c.id).join(',')); return EXIT.ACTION }
+  if (lowScore.length) { log.error('Ada kandidat bernilai rendah: ' + lowScore.map((c) => c.id).join(',')); return EXIT.ACTION }
 
   const before = planEdits(buf, profile)
   const { profile: next, skipped } = applyAccepted(profile, chosen)
   const after = planEdits(buf, next)
-  log.info(`接受 ${chosen.length} 条（跳过重复 ${skipped.length}）`)
-  log.info(`edits ${before.edits.length} → ${after.edits.length}   覆盖 ${before.accomplished}/${before.total} → ${after.accomplished}/${after.total}`)
-  if (after.edits.length < before.edits.length) { log.error('接受后 edits 反而变少，先不写'); return EXIT.ACTION }
-  if (!flags.apply) { log.warn('dry-run；加 --apply 写回画像'); return EXIT.ACTION }
+  log.info(`Menerima ${chosen.length} entri (melewati duplikat ${skipped.length})`)
+  log.info(`edits ${before.edits.length} → ${after.edits.length}   cakupan ${before.accomplished}/${before.total} → ${after.accomplished}/${after.total}`)
+  if (after.edits.length < before.edits.length) { log.error('Setelah diterima, edits justru berkurang, belum ditulis'); return EXIT.ACTION }
+  if (!flags.apply) { log.warn('dry-run; tambahkan --apply untuk menulis balik ke profil'); return EXIT.ACTION }
 
   saveProfile(prof.path, next)
-  log.ok('画像已更新: ' + prof.path + '（旧件 .bak）')
-  log.info('下一步：agarmor install --layer=binary 看 dry-run 计划')
+  log.ok('Profil diperbarui: ' + prof.path + ' (berkas lama .bak)')
+  log.info('Langkah berikutnya: lihat rencana dry-run dengan agarmor install --layer=binary')
   return EXIT.OK
 }

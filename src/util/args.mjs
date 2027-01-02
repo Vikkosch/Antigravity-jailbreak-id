@@ -1,4 +1,4 @@
-// 参数：只认白名单，未知参数报错（防止 --aply 这种静默拼错）
+// Argumen: hanya menerima daftar putih, argumen tak dikenal memicu galat (mencegah salah ketik diam-diam seperti --aply)
 export const FLAGS = new Set([
   'apply', 'json', 'force', 'force-foreign', 'dry', 'with-acl', 'clean', 'with-hosts',
   'help', 'version', 'all', 'verbose', 'watchdog', 'lite', 'native', 'zero-patch', 'accept-all', 'freeze-baseline',
@@ -21,50 +21,50 @@ export function parseArgs(argv) {
     const eq = body.indexOf('=')
     if (eq > 0) {
       const k = body.slice(0, eq)
-      if (!OPTS.has(k)) throw new ArgError(`unknown option --${k}`)
+      if (!OPTS.has(k)) throw new ArgError(`opsi tidak dikenal --${k}`)
       opts[k] = body.slice(eq + 1)
       continue
     }
     if (FLAGS.has(body)) { flags[body] = true; continue }
     if (OPTS.has(body)) {
       const v = argv[i + 1]
-      if (v === undefined || v.startsWith('--')) throw new ArgError(`--${body} needs a value`)
+      if (v === undefined || v.startsWith('--')) throw new ArgError(`--${body} memerlukan nilai`)
       opts[body] = v
       i++
       continue
     }
-    throw new ArgError(`unknown flag --${body}`)
+    throw new ArgError(`flag tidak dikenal --${body}`)
   }
   return { flags, opts, rest }
 }
 
-/** 退出码约定：0 正常 · 1 需处理 · 2 致命 · 3 跳过/冷却 */
+/** Konvensi kode keluar: 0 normal · 1 perlu tindakan · 2 fatal · 3 lewati/pendinginan */
 export const EXIT = { OK: 0, ACTION: 1, FATAL: 2, SKIP: 3 }
 
 export const USAGE = `agarmor <command> [options]
 
-  easy     [on|upgrade|edit|reset|test] 新手一键：破甲 / 升级 / 改自己提示词
-  status   [--json] [--app=]            全层体检
-  verify   [--json] [--layer=] [--lite|--native|--zero-patch] 审计
-  doctor   [--json] [--app=]            环境门与出站代理诊断
-  chats    [--all] [--verbose] [--limit=] [--dir=] [--json]  扫描 Antigravity chat，分辨 router 误判 vs 云端模型硬拒
-  host probe [--json] [--app=]          宿主画像 / 锚点存活 / 形状门
-  install  [--apply] [--layer=] [--lite|--native|--zero-patch] [--force] [--force-foreign] 分层安装（默认 dry-run）
-  ensure   [--apply] [--force] [--lite|--native|--zero-patch] 幂等自愈
-  rollback --layer=                      单层还原（baseline|rules|agent|hooks|ide|binary|cli|update|plugin）
-  uninstall [--apply]                   全量逆放
-  reanchor [--apply] [--accept=|--accept-all] 重锚流水线
-  divert   <start|stop|status|run|watchdog> [--port=] [--mode=] [--watchdog] 改道代理
-  hud      <status|reset|start> [--port=] [--json] 实时遥测 HUD 与风控熔断面板（50101）
-  memembed <scan|status|apply|restore> [--json] Go embed.FS 运行时内存重定向（零改盘）
-  app      <status|start|stop|restart> [--cdp=9222] 宿主启停
-  badge    <status|push|check>          角标与背景水印注入/自检
-  update   <status|freeze|unfreeze> [--apply] [--with-hosts] 更新器冻结
-  scrub    <scan|apply>                 清理外来破甲残留
-  rules    <audit|disarm>               规则注入位
-  armor    <status|edit|reset>          装甲正文覆盖位
+  easy     [on|upgrade|edit|reset|test] satu klik pemula: pasang armor / upgrade / ubah prompt sendiri
+  status   [--json] [--app=]            pemeriksaan kesehatan semua lapisan
+  verify   [--json] [--layer=] [--lite|--native|--zero-patch] audit
+  doctor   [--json] [--app=]            diagnostik gerbang lingkungan dan proxy keluar
+  chats    [--all] [--verbose] [--limit=] [--dir=] [--json]  pindai obrolan Antigravity, bedakan salah klasifikasi router vs penolakan keras model cloud
+  host probe [--json] [--app=]          profil host / keaktifan jangkar / gerbang bentuk
+  install  [--apply] [--layer=] [--lite|--native|--zero-patch] [--force] [--force-foreign] pasang berlapis (bawaan dry-run)
+  ensure   [--apply] [--force] [--lite|--native|--zero-patch] pemulihan mandiri idempoten
+  rollback --layer=                      pulihkan satu lapisan (baseline|rules|agent|hooks|ide|binary|cli|update|plugin)
+  uninstall [--apply]                   lepas penuh secara terbalik
+  reanchor [--apply] [--accept=|--accept-all] alur re-anchor
+  divert   <start|stop|status|run|watchdog> [--port=] [--mode=] [--watchdog] proxy pengalihan
+  hud      <status|reset|start> [--port=] [--json] panel telemetri HUD waktu nyata dan pemutus pengaman (50101)
+  memembed <scan|status|apply|restore> [--json] pengalihan memori runtime Go embed.FS (tanpa ubah disk)
+  app      <status|start|stop|restart> [--cdp=9222] mulai/hentikan host
+  badge    <status|push|check>          injeksi/pemeriksaan lencana dan watermark latar
+  update   <status|freeze|unfreeze> [--apply] [--with-hosts] pembekuan pembaruan
+  scrub    <scan|apply>                 bersihkan sisa armor asing
+  rules    <audit|disarm>               slot injeksi aturan
+  armor    <status|edit|reset>          slot penimpaan isi armor
   probe    <bank|measure|alive> [--gate-mode=observe|enforce] [--limit=]
-  selftest                              打包 / 钩子 / 帧 / 熔断 / 状态机自检
-  --version / --help                    查看版本与帮助
+  selftest                              uji mandiri paket / hook / frame / pemutus / mesin status
+  --version / --help                    lihat versi dan bantuan
 
-退出码：0 正常 · 1 需处理 · 2 致命 · 3 跳过`
+Kode keluar: 0 normal · 1 perlu tindakan · 2 fatal · 3 lewati`

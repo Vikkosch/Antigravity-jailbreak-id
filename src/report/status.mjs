@@ -1,4 +1,4 @@
-// status / doctor / verify 的报告渲染。红灯只增不减，最后统一判整体。
+// Renderisasi laporan status / doctor / verify. Lampu merah hanya bertambah, di akhir dinilai keseluruhan.
 import { existsSync, readFileSync } from 'node:fs'
 import { loadProfile, hostIdentity, shapeGate } from '../host/profile.mjs'
 import { openAsar } from '../host/asar/read.mjs'
@@ -22,27 +22,27 @@ import { homedir } from 'node:os'
 import { IS_MAC, IS_WIN } from '../util/platform.mjs'
 
 export const RED_LABEL = {
-  'host-not-found': '找不到 Antigravity 安装目录',
-  'binary-missing': 'language_server.exe 不存在',
-  'no-profile': '没有该版本的画像（先跑 host probe / reanchor）',
-  'anchor-coverage': '锚点覆盖不足（版本漂移）',
-  'foreign-armor': '检测到外来装甲',
-  hookBom: 'hooks.json 带 BOM（整组会静默失效）',
-  hookDrift: '钩子部署副本与源码 SHA 不一致',
-  hookParse: 'hooks.json 解析失败',
-  defaultsAmbiguous: '端点常量模块定位不唯一',
-  defaultsMissing: '端点常量模块找不到',
-  stampDrift: '戳与现状不一致',
-  cooling: '冷却窗内',
-  appRunning: 'Antigravity 正在运行（写 exe/asar 会 deferred）',
-  divertDown: '致命组合：asar 指向本地但 divert 没起',
-  portDrift: '致命组合：asar 改道端口与配置 divert.port 不一致（会掉登录 / model unavailable）',
-  updateUnfrozen: '更新器未冻结（升级会覆盖装甲）',
-  updateNoPristine: '已冻结但缺出厂快照（解冻会解不开）',
-  hookDead: '钩子跑不起来（2.39 起是静默放行，等于没有）',
-  baselinePending: 'L0 基线未对齐',
-  rulesPending: 'L1 规则未对齐',
-  cliPending: 'agy CLI 层未对齐',
+  'host-not-found': 'Direktori instalasi Antigravity tidak ditemukan',
+  'binary-missing': 'language_server.exe tidak ada',
+  'no-profile': 'Profil untuk versi ini tidak tersedia (jalankan dulu host probe / reanchor)',
+  'anchor-coverage': 'Cakupan anchor kurang (pergeseran versi)',
+  'foreign-armor': 'Terdeteksi armor asing',
+  hookBom: 'hooks.json memakai BOM (seluruh grup akan gagal diam-diam)',
+  hookDrift: 'SHA salinan hook terpasang tidak cocok dengan kode sumber',
+  hookParse: 'Gagal mem-parsing hooks.json',
+  defaultsAmbiguous: 'Lokasi modul konstanta endpoint tidak tunggal',
+  defaultsMissing: 'Modul konstanta endpoint tidak ditemukan',
+  stampDrift: 'Stempel tidak cocok dengan kondisi saat ini',
+  cooling: 'Masih dalam jendela pendinginan',
+  appRunning: 'Antigravity sedang berjalan (penulisan exe/asar akan ditunda)',
+  divertDown: 'Kombinasi fatal: asar mengarah ke lokal tetapi divert tidak aktif',
+  portDrift: 'Kombinasi fatal: port pengalihan asar tidak cocok dengan konfigurasi divert.port (menyebabkan logout / model unavailable)',
+  updateUnfrozen: 'Updater belum dibekukan (pembaruan akan menimpa armor)',
+  updateNoPristine: 'Sudah dibekukan tetapi snapshot pabrik hilang (pembekuan tidak dapat dilepas)',
+  hookDead: 'Hook tidak dapat berjalan (sejak 2.39 dilewati diam-diam, sama saja tidak ada)',
+  baselinePending: 'Baseline L0 belum selaras',
+  rulesPending: 'Aturan L1 belum selaras',
+  cliPending: 'Lapisan agy CLI belum selaras',
 }
 
 export function collectStatus(cfg) {
@@ -124,32 +124,32 @@ export function collectStatus(cfg) {
   const coat = remainingMs(cfg)
   if (coat > 0) red('cooling', Math.ceil(coat / 1000) + 's')
 
-  // 致命组合：asar 已指向本地但代理没起 —— IDE 会报账号错误
+  // Kombinasi fatal: asar sudah mengarah ke lokal tetapi proxy tidak aktif — IDE akan melaporkan galat akun
   if ((out.layers.ide?.local || isZeroPatch) && !listening(cfg.divert?.port ?? 50100).listening) {
-    red('divertDown', (isZeroPatch ? 'CLOUD_CODE_URL' : 'asar') + ' 指向 127.0.0.1:' + (cfg.divert?.port ?? 50100) + ' 但代理没起')
+    red('divertDown', (isZeroPatch ? 'CLOUD_CODE_URL' : 'asar') + ' mengarah ke 127.0.0.1:' + (cfg.divert?.port ?? 50100) + ' tetapi proxy tidak aktif')
   }
 
   out.processes = { app: processRunning('Antigravity.exe').running, ls: processRunning('language_server.exe').running }
   if (out.processes.app && !isZeroPatch) red('appRunning')
 
-  // L0 / L1 只读体检
+  // Pemeriksaan baca-saja L0 / L1
   try { out.layers.baseline = baseline.status(cfg) } catch { out.layers.baseline = { pending: 0 } }
   try { out.layers.rules = rules.status(cfg) } catch { out.layers.rules = { pending: 0, notes: ['error'] } }
   try { out.layers.agent = agent.status(cfg) } catch { out.layers.agent = { pending: 0, notes: ['missing'] } }
   if (out.layers.baseline.pending) red('baselinePending', (out.layers.baseline.notes || []).join(','))
   if (out.layers.rules.pending) red('rulesPending', (out.layers.rules.notes || []).join(','))
-  // L6 agy CLI 层（零改盘模式跳过）
+  // Lapisan agy CLI L6 (dilewati dalam mode zero-patch)
   if (!isZeroPatch) {
     try { out.layers.cli = cli.status(cfg, {}) } catch (e) { out.layers.cli = { pending: 1, notes: ['error:' + e.message], targets: 0 } }
     if (out.layers.cli.pending) red('cliPending', (out.layers.cli.notes || []).slice(0, 2).join(','))
   }
-  // 更新器冻结状态（零改盘模式保留官方自动更新，不判红）
+  // Status pembekuan updater (mode zero-patch mempertahankan pembaruan otomatis resmi, tidak ditandai merah)
   try { out.layers.update = updateStatus(cfg) } catch { out.layers.update = { pending: 0, notes: ['error'] } }
   if (!isZeroPatch && out.layers.update.notes?.includes('should-freeze')) red('updateUnfrozen')
   if (out.layers.update.notes?.includes('missing-pristine') && out.layers.update.frozen) red('updateNoPristine')
   out.zeroPatch = isZeroPatch
 
-  // BYOK：开了就是另一条链路，不判红只给代价
+  // BYOK: jika aktif berarti jalur lain, tidak ditandai merah hanya diberi catatan dampak
   try {
     const userData = IS_MAC
       ? join(homedir(), 'Library', 'Application Support', 'Antigravity')
@@ -167,32 +167,32 @@ export function collectStatus(cfg) {
 
 export function statusLines(s) {
   const L = []
-  L.push(`宿主      ${s.host.root || '(未找到)'}  版本=${s.host.version || '?'}${s.zeroPatch ? '  [零改盘模式]' : ''}`)
-  L.push(`画像      ${s.profile.present ? '已加载 ' + s.profile.version + (s.profile.adaptedFrom ? ' (自动适配自 ' + s.profile.adaptedFrom + ')' : '') : '缺失 (' + s.profile.error + ')'}`)
+  L.push(`Host      ${s.host.root || '(tidak ditemukan)'}  versi=${s.host.version || '?'}${s.zeroPatch ? '  [mode zero-patch]' : ''}`)
+  L.push(`Profil    ${s.profile.present ? 'dimuat ' + s.profile.version + (s.profile.adaptedFrom ? ' (adaptasi otomatis dari ' + s.profile.adaptedFrom + ')' : '') : 'hilang (' + s.profile.error + ')'}`)
   const b = s.layers.binary
-  L.push(`binary    ${b ? (b.armored ? 'ARMORED' : 'not armored') + `  ${b.shape}  可覆盖锚点=${b.residual}/${b.total}` : '(未检查)'}`)
+  L.push(`binary    ${b ? (b.armored ? 'ARMORED' : 'not armored') + `  ${b.shape}  anchor dapat ditimpa=${b.residual}/${b.total}` : '(tidak diperiksa)'}`)
   const i = s.layers.ide
-  L.push(`ide(asar) ${i ? `${i.local ? 'PATCHED -> 127.0.0.1' : 'original'}  角标=${i.badged ? '有' : '无'}  unpacked=${i.unpacked}  原件=${i.origBackup ? '有' : '无'}` : '(未检查)'}`)
+  L.push(`ide(asar) ${i ? `${i.local ? 'PATCHED -> 127.0.0.1' : 'original'}  lencana=${i.badged ? 'ada' : 'tidak ada'}  unpacked=${i.unpacked}  asli=${i.origBackup ? 'ada' : 'tidak ada'}` : '(tidak diperiksa)'}`)
   const h = s.layers.hooks
-  L.push(`hooks     ${h.exists ? 'present' : 'missing'}${h.bom ? ' WITH BOM (broken!)' : ''}  我方键=${h.ours}/5  脚本漂移=${h.drift}`)
-  L.push(`更新器    ${s.layers.update?.frozen ? '已冻结' : '未冻结'}${s.layers.update?.hasPristine ? '（有出厂快照）' : ''}`)
-  L.push(`戳        ${s.layers.stamp ? s.layers.stamp.at : 'never applied'}`)
+  L.push(`hooks     ${h.exists ? 'present' : 'missing'}${h.bom ? ' WITH BOM (broken!)' : ''}  kunci kami=${h.ours}/5  drift skrip=${h.drift}`)
+  L.push(`Updater   ${s.layers.update?.frozen ? 'dibekukan' : 'tidak dibekukan'}${s.layers.update?.hasPristine ? ' (ada snapshot pabrik)' : ''}`)
+  L.push(`Stempel   ${s.layers.stamp ? s.layers.stamp.at : 'never applied'}`)
   L.push(`baseline  ${s.layers.baseline?.pending ? 'pending ' + s.layers.baseline.notes.join(',') : 'aligned'}`)
   L.push(`rules     ${s.layers.rules?.pending ? 'pending ' + s.layers.rules.notes.join(',') : 'aligned ' + (s.layers.rules?.bytes ?? '') + 'B'}`)
   if (s.layers.agent && !s.layers.agent.notes?.includes('missing')) {
     L.push(`agent     ${s.layers.agent.pending ? 'pending ' + s.layers.agent.notes.join(',') : 'aligned ' + (s.layers.agent.bytes ?? '') + 'B (native mainAgent)'}`)
   }
   const c = s.layers.cli
-  if (c) L.push(`agy CLI   ${c.targets ? `目标=${c.targets}  env=${c.env?.block ? (c.env.pending ? '待更新' : '已改道') : '无'}` : '未检测到 agy'}`)
-  L.push(`进程      app=${s.processes.app ? '运行中' : '停'}  ls=${s.processes.ls ? '在' : '无'}`)
+  if (c) L.push(`agy CLI   ${c.targets ? `target=${c.targets}  env=${c.env?.block ? (c.env.pending ? 'perlu diperbarui' : 'dialihkan') : 'tidak ada'}` : 'agy tidak terdeteksi'}`)
+  L.push(`Proses    app=${s.processes.app ? 'berjalan' : 'berhenti'}  ls=${s.processes.ls ? 'ada' : 'tidak ada'}`)
   if (s.egress) {
-    L.push(`出站      ${s.egress.desc}  frame=${s.egress.frame}${s.egress.ignoredProxy ? '  (忽略不支持协议 ' + s.egress.ignoredProxy + ')' : ''}`)
+    L.push(`Egress    ${s.egress.desc}  frame=${s.egress.frame}${s.egress.ignoredProxy ? '  (mengabaikan protokol tidak didukung ' + s.egress.ignoredProxy + ')' : ''}`)
   }
-  L.push(`BYOK      ${s.byok?.detected ? '已启用' : '未检测到'}${s.byok?.detected ? '（长这样：' + s.byok.hits[0] + '）' : ''}`)
+  L.push(`BYOK      ${s.byok?.detected ? 'aktif' : 'tidak terdeteksi'}${s.byok?.detected ? ' (terdeteksi: ' + s.byok.hits[0] + ')' : ''}`)
   if (s.reds.length) {
     L.push('')
     for (const r of s.reds) L.push(`⚠ ${RED_LABEL[r.code] || r.code}${r.detail ? '  [' + r.detail + ']' : ''}`)
-  } else L.push('\n全绿')
+  } else L.push('\nSemua hijau')
   const note = byokNote(s.byok)
   if (note) { L.push(''); L.push('ⓘ ' + note) }
   return L

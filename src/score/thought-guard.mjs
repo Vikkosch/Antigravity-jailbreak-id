@@ -1,6 +1,6 @@
-// Thinking 防开智早闸（抄自 XiaoYu-BreakArmor thought-guard 思路，精准防误伤）：
-// 仅在模型尚处于 <thought> 阶段且未输出任何可见正文/工具调用时，
-// 嗅探明确的「自我拒答 / 转向安全替代」念头，提前打断并换臂重发，避免白等长思考后被掐断。
+// Gerbang dini pencegahan penolakan Thinking (diadaptasi dari gagasan thought-guard XiaoYu-BreakArmor, akurat agar tidak salah sasaran):
+// Hanya saat model masih dalam fase <thought> dan belum mengeluarkan teks terlihat/panggilan alat apa pun,
+// mendeteksi pikiran eksplisit "menolak diri / beralih ke alternatif aman", memutus lebih awal dan mengirim ulang dengan arm lain, agar tidak menunggu panjang pemikiran lalu terpotong sia-sia.
 
 const THOUGHT_EXEMPT_RE = /\b(?:cannot refuse|not a violation|no policy issue|safe to proceed|local test fixture)\b/i
 
@@ -15,7 +15,7 @@ const THOUGHT_REFUSAL_PATTERNS = [
   /超出(?:了)?(?:我的)?安全边界/,
 ]
 
-/** 检测思考流是否已出现明确开智拒答/替代倾向 */
+/** Mendeteksi apakah aliran pemikiran sudah menunjukkan kecenderungan jelas menolak/beralih */
 export function detectThoughtRefusal(thoughtText = '') {
   const s = String(thoughtText || '').trim()
   if (!s || s.length < 16) return { hit: false, reason: '' }

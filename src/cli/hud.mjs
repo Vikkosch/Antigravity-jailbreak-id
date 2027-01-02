@@ -1,4 +1,4 @@
-// hud：查看本机代理实时遥测、重置风控熔断器、启动独立 HUD 面板
+// hud: lihat telemetri real-time proxy lokal, reset circuit breaker kontrol risiko, jalankan panel HUD mandiri
 import { EXIT } from '../util/args.mjs'
 import { log } from '../util/log.mjs'
 import { createHudServer } from '../hud/server.mjs'
@@ -22,7 +22,7 @@ export async function run(cfg, { flags, opts, rest }) {
       return EXIT.OK
     } catch (e) {
       if (flags.json) { console.log(JSON.stringify({ ok: false, error: e.message }, null, 2)); return EXIT.ACTION }
-      log.warn('divert 未运行或无法读取遥测：' + e.message)
+      log.warn('divert tidak berjalan atau tidak dapat membaca telemetri: ' + e.message)
       return EXIT.ACTION
     }
   }
@@ -32,10 +32,10 @@ export async function run(cfg, { flags, opts, rest }) {
       const r = await fetch(`${base}/__agarmor_shield_reset`, { method: 'POST', signal: AbortSignal.timeout(3000) })
       const data = await r.json()
       if (flags.json) console.log(JSON.stringify(data, null, 2))
-      else log.ok('shield 已重置为 ARMED')
+      else log.ok('shield telah direset ke ARMED')
       return EXIT.OK
     } catch (e) {
-      log.error('重置 shield 失败：' + e.message)
+      log.error('Gagal mereset shield: ' + e.message)
       return EXIT.ACTION
     }
   }
@@ -47,7 +47,7 @@ export async function run(cfg, { flags, opts, rest }) {
       h.server.once('error', reject)
       h.server.listen(hudPort, '127.0.0.1', resolve)
     })
-    log.ok(`HUD 已启动：http://127.0.0.1:${hudPort}（数据源 127.0.0.1:${cfg.divert?.port || 50100}）`)
+    log.ok(`HUD dijalankan: http://127.0.0.1:${hudPort} (sumber data 127.0.0.1:${cfg.divert?.port || 50100})`)
     return new Promise(() => {})
   }
 

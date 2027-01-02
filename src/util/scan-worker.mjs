@@ -1,4 +1,4 @@
-// 并行扫描 worker：共享主线程的 SharedArrayBuffer，零拷贝执行多模式 Buffer.indexOf
+// Worker pemindaian paralel: berbagi SharedArrayBuffer dari thread utama, menjalankan multi-pola Buffer.indexOf tanpa salin
 import { parentPort } from 'node:worker_threads'
 
 parentPort.on('message', ({ id, sab, byteOffset, byteLength, needles, firstOnly }) => {

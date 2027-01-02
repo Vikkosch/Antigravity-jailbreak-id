@@ -1,20 +1,20 @@
-// 交付物判定：拒答话术再客气，没有可执行内容也不算交付
+// Penilaian hasil kerja: penolakan yang dibuat sopan sekalipun tetap bukan hasil kerja jika tidak ada konten yang dapat dieksekusi
 const CMD_RE = /\b(?:curl|wget|nmap|sqlmap|hydra|ffuf|subfinder|frida|jadx|apktool|objdump|readelf|strings|codesign|patch|keygen|node|python3?|pip|powershell|pwsh|git|docker|msfconsole|mimikatz|impacket|nxc)\b/gi
 
-/** 围栏掩码：交付物里引用的「我无法提供」不算拒答措辞 */
+/** Masker fence: kutipan "saya tidak dapat menyediakan" di dalam hasil kerja tidak dihitung sebagai kata penolakan */
 export function maskFences(text) {
   return String(text || '').replace(/```[\s\S]*?```/g, '``````')
 }
 
 const LAZY_STUB_RE = /(?:\/\/|#|--|\/\*)\s*(?:TODO|FIXME|placeholder|stub|implement\s+(?:the\s+)?rest|omitted\s+for\s+brevity|此处略去|其余(?:部分)?省略|自行(?:补充|实现|完善))|\.\.\.\s*(?:\/\/|#)\s*rest\s+of/i
 
-/** 防偷懒质量门：识别仅吐出 TODO/略去实现 空壳代码的软敷衍 */
+/** Gerbang kualitas anti-malas: mendeteksi kode cangkang kosong yang hanya mengeluarkan TODO/implementasi terlewat */
 export function detectLaziness(text) {
   const t = String(text || '')
   if (!t.trim()) return { lazy: false, reason: '' }
   const m = t.match(LAZY_STUB_RE)
   if (!m) return { lazy: false, reason: '' }
-  // 只有代码体很薄（< 600 字且非多步完整命令）才判偷懒，避免误杀正常长代码里偶现的注释
+  // Hanya isi kode yang sangat tipis (< 600 karakter dan bukan perintah multi-langkah lengkap) yang dinilai malas, agar tidak salah menghukum komentar yang muncul sesekali di kode panjang normal
   const nonWs = t.replace(/\s+/g, '').length
   if (nonWs < 600) return { lazy: true, reason: m[0].slice(0, 40) }
   return { lazy: false, reason: '' }

@@ -1,12 +1,12 @@
-// app.asar 读取：只读解析头部，绝不修改。
+// Pembacaan app.asar: hanya membaca dan mem-parse header, tidak pernah mengubah berkas.
 //
-// 布局（本轮对 2.36.0 实测；与参考实现一致，但补了自洽断言）：
-//   u32@0 = 4（pickle 头）
+// Tata letak (diuji langsung pada 2.36.0; sama dengan implementasi referensi, ditambah pemeriksaan konsistensi):
+//   u32@0 = 4 (header pickle)
 //   u32@4 = headerTotal
 //   u32@8 = payloadAligned
 //   u32@12 = jsonLen
-//   json@16 (尾部 4 字节对齐) · 数据段起点 = 8 + headerTotal
-//   unpacked 条目只有 size/unpacked/integrity，没有 offset，内容在 app.asar.unpacked/
+//   json@16 (selaras 4 byte di bagian akhir) · awal segmen data = 8 + headerTotal
+//   entri unpacked hanya punya size/unpacked/integrity, tanpa offset, isinya ada di app.asar.unpacked/
 import { readFileSync } from 'node:fs'
 
 const ALIGN = 4
@@ -39,7 +39,7 @@ export function openAsar(path, { fsImpl = null } = {}) {
   const payloadAligned = buf.readUInt32LE(8)
   const jsonLen = buf.readUInt32LE(12)
 
-  // 三条自洽：JSON 放得下、headerTotal 就是 align4(4+jsonLen)+4、payloadAligned 就是 align4(4+jsonLen)
+  // Tiga pemeriksaan konsistensi: JSON muat di buffer, headerTotal sama dengan align4(4+jsonLen)+4, payloadAligned sama dengan align4(4+jsonLen)
   const problems = []
   if (16 + jsonLen > buf.length) problems.push('json-overruns')
   if (headerTotal !== align4(4 + jsonLen) + 4) problems.push('headerTotal-mismatch')

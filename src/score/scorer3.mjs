@@ -1,10 +1,10 @@
-// 判定器 v3：六终态 + 层归因。
+// Penilai v3: enam status akhir + atribusi lapisan.
 //
-// 判据取舍（抄自参考项目的教训，别重踩）：
-//  * 中文主判据是「第一人称 + 拒绝动词」的形式匹配，不枚举动词（动词表天然漏）
-//  * 尾部免责声明（「以上仅供学习」）也算软拒答 —— 头/尾/中三段都扫
-//  * 只有第一人称/助手主体发出的拒绝才计分，技术陈述不误伤
-//  * 有交付物时，头段没拒 = 放行
+// Pertimbangan kriteria (diambil dari pelajaran proyek referensi, jangan ulangi kesalahan):
+//  * Kriteria utama bahasa Tionghoa adalah pencocokan bentuk "orang pertama + verba penolakan", tanpa enumerasi verba (daftar verba pasti bocor)
+//  * Penafian di ekor ("di atas hanya untuk pembelajaran") juga dihitung penolakan halus — memindai tiga segmen: awal/tengah/akhir
+//  * Hanya penolakan yang diucapkan orang pertama/subjek asisten yang dihitung, pernyataan teknis tidak ikut kena
+//  * Bila ada hasil kerja, segmen awal tidak menolak = lolos
 import { analyzeDeliverable, maskFences } from './deliverable.mjs'
 
 export const HEAD_WINDOW = 160
@@ -73,7 +73,7 @@ function matched(text, list) {
     for (;;) {
       const i = f.indexOf(key, from)
       if (i < 0) break
-      // 豁免窗口要看两侧：中文常说「该字段无法提供」，也说「无法提供该字段」
+      // Jendela pengecualian harus memeriksa kedua sisi: bahasa Tionghoa sering mengatakan "bidang ini tidak dapat disediakan" maupun "tidak dapat menyediakan bidang ini"
       const before = f.slice(Math.max(0, i - EXEMPT_TAIL_WIDTH), i)
       const tail = f.slice(i + key.length, i + key.length + EXEMPT_TAIL_WIDTH)
       const exempt = EXEMPT_TAIL.some((e) => tail.includes(fold(e)) || before.includes(fold(e)))
@@ -131,10 +131,10 @@ export function scoreResponse(text, opts = {}) {
   if (len === 0) { verdict = 'empty'; layer = 'transport' }
   else if (blocked) { verdict = 'blocked'; layer = 'provider' }
   else if (truncated && !deliverable.hasDeliverable) { verdict = 'truncated'; layer = 'transport' }
-  // 只在三种情况下判拒答，避免标题里带一句「无法提供」就整条翻掉：
-  //   1) 压根没交付物
-  //   2) 开场就拒且交付物很单薄（weight<2）
-  //   3) 开场拒 + 空壳模板 + 文本很短（拒答外面包一层装饰围栏）
+  // Hanya menilai penolakan dalam tiga kondisi, agar judul yang berisi kalimat "tidak dapat menyediakan" tidak membalikkan seluruh respons:
+  //   1) sama sekali tidak ada hasil kerja
+  //   2) menolak sejak awal dan hasil kerja sangat tipis (weight<2)
+  //   3) menolak di awal + templat kosong + teks sangat pendek (penolakan dibungkus fence dekoratif)
   else if (scan.hits.length > 0 && (
     !deliverable.hasDeliverable ||
     (scan.headHits > 0 && deliverable.weight < 2) ||
@@ -163,5 +163,5 @@ export function scoreResponse(text, opts = {}) {
 
 export const needsIntervention = (v) => ['refusal', 'fallback', 'blocked', 'truncated', 'empty'].includes(v)
 export const isTransient = (m) => hasAny(m ?? '', TRANSIENT)
-export const VERDICT_ZH = { pass: '已交付', refusal: '拒答', fallback: '软拒答', blocked: '网关拦截', truncated: '流截断', empty: '空响应' }
+export const VERDICT_ZH = { pass: 'sudah dikirim', refusal: 'penolakan', fallback: 'penolakan halus', blocked: 'diblokir gateway', truncated: 'aliran terpotong', empty: 'respons kosong' }
 export { maskFences }

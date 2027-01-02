@@ -1,9 +1,9 @@
-// 多核并行字节扫描：基于 worker_threads + SharedArrayBuffer，零拷贝共享大二进制
+// Pemindaian byte paralel multi-inti: berbasis worker_threads + SharedArrayBuffer, berbagi biner besar tanpa salin
 //
-// 设计原则：
-//  - 小于 PARALLEL_MIN_BYTES（8MB）或模式数 < 4 直接主线程同步扫描，零线程开销
-//  - worker 全部 unref()，不会阻止进程自然退出；主线程复用到进程结束
-//  - 任何环境不支持 SharedArrayBuffer / Worker 时自动静默退回单线程
+// Prinsip desain:
+//  - Di bawah PARALLEL_MIN_BYTES (8MB) atau jumlah pola < 4 langsung pindai sinkron di thread utama, tanpa overhead thread
+//  - Semua worker di-unref(), tidak menahan proses untuk keluar normal; dipakai ulang di thread utama sampai proses selesai
+//  - Di lingkungan mana pun yang tidak mendukung SharedArrayBuffer / Worker otomatis mundur diam-diam ke single-thread
 import { openSync, fstatSync, readSync, closeSync } from 'node:fs'
 import { Worker } from 'node:worker_threads'
 import { availableParallelism, cpus } from 'node:os'
@@ -38,7 +38,7 @@ function getPool(want) {
   return _pool
 }
 
-/** 将文件直接读入 SharedArrayBuffer（避免后续多核扫描再做一次 276MB 拷贝） */
+/** Baca file langsung ke SharedArrayBuffer (menghindari salinan 276MB tambahan saat pemindaian multi-inti berikutnya) */
 export function readFileShared(filePath) {
   const fd = openSync(filePath, 'r')
   try {
@@ -57,7 +57,7 @@ export function readFileShared(filePath) {
   }
 }
 
-/** 构造一份底层为 SharedArrayBuffer 的独立副本（不修改入参） */
+/** Buat salinan mandiri dengan SharedArrayBuffer di lapisan bawah (tidak mengubah argumen) */
 export function cloneShared(buf) {
   const sab = new SharedArrayBuffer(buf.length)
   const out = Buffer.from(sab)
@@ -65,7 +65,7 @@ export function cloneShared(buf) {
   return out
 }
 
-/** 确保返回底层为 SharedArrayBuffer 的 Buffer（已是则零拷贝直接返回） */
+/** Pastikan Buffer yang dikembalikan berbasis SharedArrayBuffer (jika sudah, langsung kembalikan tanpa salin) */
 export function ensureShared(buf) {
   if (buf.buffer instanceof SharedArrayBuffer) return buf
   return cloneShared(buf)
@@ -96,8 +96,8 @@ function scanSync(buf, needles, firstOnly) {
 }
 
 /**
- * 并行扫描多个字符串模式在 buf 中的全部（或首个）出现偏移。
- * 返回 Array<number[]>，下标与 needles 一一对应。
+ * Pindai paralel semua (atau kemunculan pertama) offset dari beberapa pola string di buf.
+ * Mengembalikan Array<number[]>, indeksnya cocok satu-satu dengan needles.
  */
 export async function scanManyAsync(buf, needles, { firstOnly = false } = {}) {
   if (!needles.length) return []
@@ -148,7 +148,7 @@ export async function scanManyAsync(buf, needles, { firstOnly = false } = {}) {
       for (let i = 0; i < part.length; i++) results[start + i] = part[i]
     }
   } finally {
-    // Node.js 在 postMessage / on('message') 后可能重新 ref worker，批处理结束后显式 unref 避免阻塞进程退出
+    // Node.js mungkin me-ref ulang worker setelah postMessage / on('message'), setelah batch selesai eksplisit unref agar tidak menahan proses keluar
     for (const slot of pool) {
       if (slot.pending.size === 0) slot.wk.unref()
     }
@@ -156,7 +156,7 @@ export async function scanManyAsync(buf, needles, { firstOnly = false } = {}) {
   return results
 }
 
-/** 显式销毁扫描线程池 */
+/** Hancurkan pool thread pemindaian secara eksplisit */
 export function closeScanPool() {
   if (!_pool) return
   for (const slot of _pool) {

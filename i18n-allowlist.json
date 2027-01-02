@@ -1,0 +1,19 @@
+[
+  "assets/armor.md",
+  "assets/hooks/postinvocation-heal.cjs",
+  "assets/hooks/preinvocation-gate.cjs",
+  "src/layers/tame.mjs",
+  "src/score/scorer3.mjs",
+  "install.ps1",
+  "uninstall.ps1",
+  "LICENSE.id.md",
+  "LICENSE",
+  "src/layers/divert.mjs",
+  "src/layers/frames.mjs",
+  "tests/frames.test.mjs",
+  "tests/heal.test.mjs",
+  "tests/i18n-id.test.mjs",
+  "tests/mal-reframe.test.mjs",
+  "tests/score.test.mjs",
+  "tests/v36-god-tier.test.mjs"
+]
